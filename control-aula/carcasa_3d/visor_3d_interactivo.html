@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<!-- =========================================================================
+     VISOR 3D INTERACTIVO - CARCASA TRIANGULAR CONTROL DE AULA
+     Permite inspeccionar la ubicacion interna del ESP32, rele, fuente
+     Hi-Link, tabique aislante 220V, receptor KY-022 y rotulas IR orientables
+     directamente desde cualquier navegador web sin programas externos.
+     ========================================================================= -->
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visor 3D Interactivo - Carcasa Triangular Control de Aula</title>
+<style>
+  /* Variables de colores del visor 3D */
+  :root {
+    --fondo: #0f172a;
+    --panel: #1e293b;
+    --borde: #334155;
+    --texto: #f8fafc;
+    --atenuado: #94a3b8;
+    --acento: #38bdf8;
+    --peligro: #ef4444;
+    --exito: #22c55e;
+    --advertencia: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: var(--fondo); color: var(--texto); display: flex; height: 100vh; overflow: hidden; }
+
+  /* Barra lateral de controles, referencias y descargas */
+  .barra-lateral {
+    width: 380px; background: var(--panel); border-right: 1px solid var(--borde);
+    padding: 18px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto;
+  }
+  h1 { font-size: 1.1rem; color: var(--acento); line-height: 1.3; }
+  .subtitulo { font-size: 0.8rem; color: var(--atenuado); }
+  .tarjeta {
+    background: rgba(15, 23, 42, 0.65); border: 1px solid var(--borde);
+    border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .tarjeta h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: #cbd5e1; }
+  .fila-control { display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; gap: 8px; }
+  input[type="range"] { width: 140px; accent-color: var(--acento); cursor: pointer; }
+
+  /* Referencias de colores de cada componente interno */
+  .leyenda { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.76rem; }
+  .item-leyenda { display: flex; align-items: center; gap: 6px; }
+  .muestra-color { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+  /* Botones de descarga de piezas STL y codigo SCAD */
+  .grupo-botones { display: flex; flex-direction: column; gap: 7px; }
+  .boton {
+    display: flex; align-items: center; justify-content: space-between;
+    text-decoration: none; background: #2563eb; color: #fff; padding: 9px 12px;
+    border-radius: 7px; font-size: 0.82rem; font-weight: 600; transition: 0.15s;
+    border: none; cursor: pointer;
+  }
+  .boton:hover { background: #1d4ed8; }
+  .boton.secundario { background: #334155; }
+  .boton.secundario:hover { background: #475569; }
+  .etiqueta-formato { font-size: 0.72rem; opacity: 0.85; font-family: monospace; }
+
+  /* Tabla de dimensiones reales en milimetros */
+  .tabla-medidas { width: 100%; border-collapse: collapse; font-size: 0.75rem; }
+  .tabla-medidas td { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .tabla-medidas td:last-child { text-align: right; color: var(--acento); font-family: monospace; }
+
+  /* Area principal del lienzo 3D */
+  .area-visor { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; }
+  canvas { width: 100%; height: 100%; cursor: grab; display: block; }
+  canvas:active { cursor: grabbing; }
+  .barra-ayuda {
+    position: absolute; top: 16px; right: 16px; background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--borde); padding: 10px 14px; border-radius: 8px;
+    font-size: 0.78rem; color: var(--atenuado); pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <aside class="barra-lateral">
+    <div>
+      <h1>Carcasa Triangular 3D - Control de Aula</h1>
+      <p class="subtitulo">Prisma Rectángulo 90° (160 × 160 × 56 mm) con Rótulas IR Orientables</p>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Controles Interactivos</h2>
+      <div class="fila-control">
+        <label for="aperturaTapa">Apertura de Tapa:</label>
+        <input type="range" id="aperturaTapa" min="0" max="70" value="45">
+      </div>
+      <div class="fila-control">
+        <label for="anguloLed1">Orientación LED 1 (Aire):</label>
+        <input type="range" id="anguloLed1" min="-40" max="40" value="-20">
+      </div>
+      <div class="fila-control">
+        <label for="anguloLed2">Orientación LED 2 (Proyector):</label>
+        <input type="range" id="anguloLed2" min="-40" max="40" value="25">
+      </div>
+      <div class="fila-control">
+        <label><input type="checkbox" id="mostrarComponentes" checked> Ver placas y módulos internos</label>
+      </div>
+      <div class="fila-control">
+        <label><input type="checkbox" id="mostrarEtiquetas" checked> Ver etiquetas y cotas (mm)</label>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Referencia de Zonas y Componentes</h2>
+      <div class="leyenda">
+        <div class="item-leyenda"><span class="muestra-color" style="background:#3b82f6"></span>Carcasa Triangular</div>
+        <div class="item-leyenda"><span class="muestra-color" style="background:#ef4444"></span>Tabique Aislante 220V</div>
+        <div class="item-leyenda"><span class="muestra-color" style="background:#10b981"></span>ESP32 USB-C (52×29)</div>
+        <div class="item-leyenda"><span class="muestra-color" style="background:#0ea5e9"></span>Relé 1 Canal (50×26)</div>
+        <div class="item-leyenda"><span class="muestra-color" style="background:#a855f7"></span>Hi-Link 5M05 (38×23)</div>
+        <div class="item-leyenda"><span class="muestra-color" style="background:#f59e0b"></span>2× Rótulas IR + KY-022</div>
+      </div>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Medidas Reales Aplicadas (+Tolerancia)</h2>
+      <table class="tabla-medidas">
+        <tr><td>Catetos X / Y (Esquina 90°)</td><td>160 × 160 mm</td></tr>
+        <tr><td>Frente Hipotenusa (Aula)</td><td>226.3 mm</td></tr>
+        <tr><td>Altura Interna (cables 20 cm)</td><td>50.0 mm</td></tr>
+        <tr><td>Cuna ESP32 USB-C (CH340C)</td><td>52.8 × 29.8 mm</td></tr>
+        <tr><td>Cuna Módulo Relé 10A</td><td>50.8 × 26.8 mm</td></tr>
+        <tr><td>Cuna Elevada Hi-Link HLK-5M05</td><td>38.8 × 23.8 × +10 mm</td></tr>
+        <tr><td>2× Rótulas Esféricas Ranuradas</td><td>Diámetro 16 mm / LED 5.2 mm</td></tr>
+      </table>
+    </div>
+
+    <div class="tarjeta">
+      <h2>Archivos Listos para Impresora 3D</h2>
+      <div class="grupo-botones">
+        <a class="boton" href="1_base_carcasa_triangular.stl" download>
+          <span>1. Descargar Base Triangular</span><span class="etiqueta-formato">STL</span>
+        </a>
+        <a class="boton" href="2_tapa_ventilada_triangular.stl" download>
+          <span>2. Descargar Tapa Ventilada</span><span class="etiqueta-formato">STL</span>
+        </a>
+        <a class="boton" href="3_rotulas_orientables_leds_ir.stl" download>
+          <span>3. Descargar 2× Rótulas LEDs IR</span><span class="etiqueta-formato">STL</span>
+        </a>
+        <a class="boton secundario" href="carcasa_triangular.scad" download>
+          <span>Código Fuente Paramétrico</span><span class="etiqueta-formato">SCAD</span>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <main class="area-visor">
+    <canvas id="lienzo3d"></canvas>
+    <div class="barra-ayuda">
+      <b>Arrastrar:</b> Rotar 360° &nbsp;|&nbsp; <b>Rueda:</b> Acercar / Alejar &nbsp;|&nbsp; <b>Doble clic:</b> Centrar vista
+    </div>
+  </main>
+
+<script>
+// -----------------------------------------------------------------------------
+// MOTOR DE PROYECCION 3D EN LIENZO 2D (SIN LIBRERIAS EXTERNAS)
+// -----------------------------------------------------------------------------
+const lienzo = document.getElementById('lienzo3d');
+const contexto = lienzo.getContext('2d');
+
+// Angulos iniciales de camara, acercamiento y estado del puntero
+let rotacionZ = -0.65;
+let rotacionX = 0.95;
+let acercamiento = 2.6;
+let arrastrando = false;
+let ultimoX = 0;
+let ultimoY = 0;
+
+// Ajusta la resolucion del lienzo a la densidad de pixeles de la pantalla
+function redimensionarLienzo() {
+  lienzo.width = lienzo.clientWidth * window.devicePixelRatio;
+  lienzo.height = lienzo.clientHeight * window.devicePixelRatio;
+}
+window.addEventListener('resize', () => { redimensionarLienzo(); dibujarEscena(); });
+redimensionarLienzo();
+
+// Controles de raton para rotar, hacer zoom y centrar la camara
+lienzo.addEventListener('mousedown', evento => {
+  arrastrando = true;
+  ultimoX = evento.clientX;
+  ultimoY = evento.clientY;
+});
+window.addEventListener('mouseup', () => { arrastrando = false; });
+window.addEventListener('mousemove', evento => {
+  if (!arrastrando) return;
+  rotacionZ += (evento.clientX - ultimoX) * 0.01;
+  rotacionX = Math.max(0.15, Math.min(1.5, rotacionX + (evento.clientY - ultimoY) * 0.01));
+  ultimoX = evento.clientX;
+  ultimoY = evento.clientY;
+  dibujarEscena();
+});
+lienzo.addEventListener('wheel', evento => {
+  evento.preventDefault();
+  acercamiento = Math.max(1.2, Math.min(5.5, acercamiento * (evento.deltaY < 0 ? 1.08 : 0.92)));
+  dibujarEscena();
+}, { passive: false });
+lienzo.addEventListener('dblclick', () => {
+  rotacionZ = -0.65;
+  rotacionX = 0.95;
+  acercamiento = 2.6;
+  dibujarEscena();
+});
+
+// Redibujar la escena cuando cambia cualquier control lateral
+['aperturaTapa', 'anguloLed1', 'anguloLed2', 'mostrarComponentes', 'mostrarEtiquetas'].forEach(id => {
+  document.getElementById(id).addEventListener('input', dibujarEscena);
+});
+
+// Centro geometrico de referencia del modelo para la rotacion (en milimetros)
+const centroXModelo = 55;
+const centroYModelo = 55;
+const centroZModelo = 25;
+
+// Proyecta una coordenada tridimensional [x, y, z] a coordenadas 2D en pantalla
+function proyectarPunto([x, y, z]) {
+  const dx = x - centroXModelo;
+  const dy = y - centroYModelo;
+  const dz = z - centroZModelo;
+  const cosZ = Math.cos(rotacionZ), sinZ = Math.sin(rotacionZ);
+  const x1 = dx * cosZ - dy * sinZ;
+  const y1 = dx * sinZ + dy * cosZ;
+  const cosX = Math.cos(rotacionX), sinX = Math.sin(rotacionX);
+  const y2 = y1 * cosX - dz * sinX;
+  const z2 = y1 * sinX + dz * cosX;
+  const escala = acercamiento * (lienzo.width / 620) * (500 / (500 - z2 * 0.6));
+  return [
+    lienzo.width * 0.5 + x1 * escala,
+    lienzo.height * 0.54 - y2 * escala,
+    z2
+  ];
+}
+
+// Genera las 6 caras poligonales de una caja rectangular (prisma recto)
+function crearCarasCaja(x0, y0, z0, dx, dy, dz, color, opacidad = 0.88) {
+  const x1 = x0 + dx, y1 = y0 + dy, z1 = z0 + dz;
+  const vertices = [
+    [x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],
+    [x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]
+  ];
+  const indices = [
+    [0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,3,7,4],[1,2,6,5]
+  ];
+  return indices.map(cara => ({ puntos: cara.map(i => vertices[i]), color, opacidad }));
+}
+
+// Genera las caras de un prisma a partir de un poligono bidimensional extruido en Z
+function crearCarasPrisma(puntos2d, z0, z1, color, opacidad = 0.88) {
+  const caras = [];
+  const baseInferior = puntos2d.map(([x, y]) => [x, y, z0]);
+  const tapaSuperior = puntos2d.map(([x, y]) => [x, y, z1]);
+  caras.push({ puntos: baseInferior, color, opacidad });
+  caras.push({ puntos: tapaSuperior, color, opacidad });
+  for (let i = 0; i < puntos2d.length; i++) {
+    const j = (i + 1) % puntos2d.length;
+    caras.push({ puntos: [baseInferior[i], baseInferior[j], tapaSuperior[j], tapaSuperior[i]], color, opacidad });
+  }
+  return caras;
+}
+
+// Construye toda la geometria, ordena por profundidad y dibuja en el lienzo
+function dibujarEscena() {
+  contexto.clearRect(0, 0, lienzo.width, lienzo.height);
+  const caras = [];
+  const alturaTapa = parseFloat(document.getElementById('aperturaTapa').value);
+  const giroLed1 = parseFloat(document.getElementById('anguloLed1').value) * Math.PI / 180;
+  const giroLed2 = parseFloat(document.getElementById('anguloLed2').value) * Math.PI / 180;
+  const verComponentes = document.getElementById('mostrarComponentes').checked;
+  const verEtiquetas = document.getElementById('mostrarEtiquetas').checked;
+
+  // 1. Piso triangular (160 x 160 x 3 mm)
+  caras.push(...crearCarasPrisma([[0,0],[160,0],[0,160]], 0, 3, '#1e40af', 0.92));
+
+  // 2. Paredes exteriores (Cateto X con hueco USB-C, Cateto Y y frente diagonal)
+  caras.push(...crearCarasCaja(0, 0, 3, 58.4, 2.8, 50, '#2563eb', 0.82));
+  caras.push(...crearCarasCaja(71.4, 0, 3, 88.6, 2.8, 50, '#2563eb', 0.82));
+  caras.push(...crearCarasCaja(0, 2.8, 3, 2.8, 157.2, 50, '#2563eb', 0.82));
+  caras.push(...crearCarasPrisma([[160,0],[0,160],[0,156],[156,0]], 3, 53, '#3b82f6', 0.55));
+
+  // 3. Tabique aislante de seguridad entre zona de 220V y zona de 5V
+  caras.push(...crearCarasCaja(36, 2.8, 3, 2.4, 118, 39, '#ef4444', 0.88));
+
+  if (verComponentes) {
+    // 4. Fuente aislada Hi-Link HLK-5M05 sobre cuna elevada de 10 mm (Zona 220V)
+    caras.push(...crearCarasCaja(6.5, 18, 3, 23.8, 38.8, 10, '#475569', 0.75));
+    caras.push(...crearCarasCaja(6.5, 18, 13, 23.8, 38.8, 18, '#9333ea', 0.95));
+
+    // 5. Modulo rele de 1 canal 10A (Zona 220V)
+    caras.push(...crearCarasCaja(6, 66, 7, 26.8, 50.8, 18.5, '#0284c7', 0.95));
+
+    // 6. Placa ESP32 USB-C (Zona 5V) con conector orientado hacia Y=0
+    caras.push(...crearCarasCaja(50, 2.8, 7, 29.8, 52.8, 15, '#10b981', 0.95));
+    caras.push(...crearCarasCaja(60.4, -1, 7.5, 9.0, 6.0, 3.5, '#e2e8f0', 0.98));
+
+    // 7. Bandeja para arnes soldado (transistor BC337 y resistencias)
+    caras.push(...crearCarasCaja(86, 6, 3, 36, 22, 12, '#eab308', 0.8));
+
+    // 8. Receptor infrarrojo KY-022 centrado en el frente diagonal
+    caras.push(...crearCarasCaja(74, 74, 8, 10, 10, 16, '#f97316', 0.95));
+  }
+
+  // 9. Dos rotulas esfericas orientables y simulacion del haz infrarrojo hacia el aula
+  [[56, 104, giroLed1], [104, 56, giroLed2]].forEach(([lx, ly, giro]) => {
+    caras.push(...crearCarasCaja(lx - 6, ly - 6, 19, 12, 12, 12, '#f59e0b', 0.96));
+    const anguloBase = Math.PI / 4 + giro;
+    const bx = lx + Math.cos(anguloBase) * 32;
+    const by = ly + Math.sin(anguloBase) * 32;
+    caras.push(...crearCarasPrisma([
+      [lx - 2, ly + 2], [lx + 2, ly - 2], [bx + 6, by - 6], [bx - 6, by + 6]
+    ], 23, 27, '#fbbf24', 0.45));
+  });
+
+  // 10. Tapa superior ventilada desplazada segun el deslizador de apertura
+  if (alturaTapa < 68) {
+    caras.push(...crearCarasPrisma([[0,0],[160,0],[0,160]], 53 + alturaTapa, 56 + alturaTapa, '#60a5fa', 0.40));
+  }
+
+  // Ordenar las caras de atras hacia adelante (algoritmo del pintor)
+  const carasProyectadas = caras.map(cara => {
+    const puntosProy = cara.puntos.map(proyectarPunto);
+    const promedioZ = puntosProy.reduce((acum, p) => acum + p[2], 0) / puntosProy.length;
+    return { puntosProy, promedioZ, color: cara.color, opacidad: cara.opacidad };
+  }).sort((a, b) => a.promedioZ - b.promedioZ);
+
+  // Dibujar cada cara con relleno y borde semitransparente
+  for (const cp of carasProyectadas) {
+    contexto.beginPath();
+    contexto.moveTo(cp.puntosProy[0][0], cp.puntosProy[0][1]);
+    for (let i = 1; i < cp.puntosProy.length; i++) {
+      contexto.lineTo(cp.puntosProy[i][0], cp.puntosProy[i][1]);
+    }
+    contexto.closePath();
+    contexto.globalAlpha = cp.opacidad;
+    contexto.fillStyle = cp.color;
+    contexto.fill();
+    contexto.globalAlpha = Math.min(1, cp.opacidad + 0.15);
+    contexto.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+    contexto.lineWidth = 1.1;
+    contexto.stroke();
+  }
+  contexto.globalAlpha = 1;
+
+  // Dibujar etiquetas descriptivas flotantes sobre cada componente
+  if (verEtiquetas) {
+    const etiquetas = [
+      { pos: [18, 37, 34], texto: 'Hi-Link HLK-5M05 (38×23 mm)', color: '#9333ea' },
+      { pos: [19, 91, 29], texto: 'Relé 10A 250VAC (50×26 mm)', color: '#0284c7' },
+      { pos: [37, 60, 45], texto: 'Tabique Aislante 220V', color: '#ef4444' },
+      { pos: [65, 29, 25], texto: 'ESP32 USB-C (52×29 mm)', color: '#10b981' },
+      { pos: [65, -4, 9],  texto: 'Puerto USB-C', color: '#475569' },
+      { pos: [-4, 35, 17], texto: 'Línea 220V (Fase + Neutro)', color: '#dc2626' },
+      { pos: [-4, 92, 18], texto: 'Boca Cablecanal 20×10 / Luz Pared', color: '#dc2626' },
+      { pos: [18, 70, 2],  texto: 'Pasacable Pared Embutida (20×16 mm)', color: '#b91c1c' },
+      { pos: [115, -2, 36], texto: 'Ojal Tornillo Pared', color: '#64748b' },
+      { pos: [-2, 125, 36], texto: 'Ojal Tornillo Pared', color: '#64748b' },
+      { pos: [56, 104, 35], texto: 'Rótula LED 1 (Aire)', color: '#d97706' },
+      { pos: [80, 80, 28],  texto: 'Ventana Receptor KY-022', color: '#ea580c' },
+      { pos: [104, 56, 35], texto: 'Rótula LED 2 (Proyector)', color: '#d97706' },
+      { pos: [104, 17, 18], texto: 'Arnés BC337 + Cables 20 cm', color: '#ca8a04' }
+    ];
+    contexto.font = `600 ${Math.round(11 * window.devicePixelRatio)}px Segoe UI, sans-serif`;
+    for (const etiqueta of etiquetas) {
+      const [px, py] = proyectarPunto(etiqueta.pos);
+      const margen = 5 * window.devicePixelRatio;
+      const ancho = contexto.measureText(etiqueta.texto).width + margen * 2;
+      const alto = 18 * window.devicePixelRatio;
+      contexto.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      contexto.strokeStyle = etiqueta.color;
+      contexto.lineWidth = 1.5 * window.devicePixelRatio;
+      contexto.beginPath();
+      contexto.roundRect(px - ancho / 2, py - alto / 2, ancho, alto, 4 * window.devicePixelRatio);
+      contexto.fill();
+      contexto.stroke();
+      contexto.fillStyle = '#f8fafc';
+      contexto.textAlign = 'center';
+      contexto.textBaseline = 'middle';
+      contexto.fillText(etiqueta.texto, px, py);
+    }
+  }
+}
+
+dibujarEscena();
+</script>
+</body>
+</html>

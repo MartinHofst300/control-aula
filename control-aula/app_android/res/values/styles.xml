@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema visual nativo de la aplicacion Android (sin barra superior duplicada) -->
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- Color azul primario en la barra de estado superior -->
+        <item name="android:statusBarColor">#0d6efd</item>
+        <!-- Color oscuro en la barra de navegacion inferior -->
+        <item name="android:navigationBarColor">#181b1f</item>
+        <!-- Color de fondo claro mientras carga la interfaz del ESP32 -->
+        <item name="android:windowBackground">#f8f9fa</item>
+    </style>
+</resources>

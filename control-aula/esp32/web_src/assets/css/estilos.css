@@ -1,0 +1,1253 @@
+/* ==========================================================================
+   HOJA DE ESTILOS PRINCIPAL - CONTROL DE AULA (ESP32 AUTONOMO)
+   Define las paletas de temas (claro y oscuro), colores de acento,
+   accesibilidad, distribucion de tarjetas, controles de equipos,
+   panel de administracion y ventana modal de configuracion.
+   Todo el diseño funciona 100% sin conexion a Internet ni librerias externas.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. VARIABLES GLOBALES Y TEMA CLARO (VALORES POR DEFECTO)
+   -------------------------------------------------------------------------- */
+:root,
+html[data-tema="claro"] {
+    color-scheme: light;
+
+    /* Escala dinamica de interfaz y espaciado de tarjetas */
+    --escala-interfaz: 1;
+    --relleno-tarjeta: 20px;
+    --espacio-grilla: 16px;
+
+    /* Colores de superficies y bordes en modo claro */
+    --fondo-base: #f8f9fa;
+    --fondo-superficie: #ffffff;
+    --fondo-tarjeta: #ffffff;
+    --fondo-tarjeta-hover: #f8f9fa;
+    --fondo-campo: #ffffff;
+    --fondo-sutil: #f1f3f5;
+    --fondo-sutil-hover: #e9ecef;
+    --borde-sutil: #dee2e6;
+
+    /* Colores especificos de listas desplegables */
+    --fondo-selector: #ffffff;
+    --color-selector: #212529;
+    --borde-selector: #dee2e6;
+
+    /* Colores de tipografia en modo claro */
+    --texto-principal: #212529;
+    --texto-secundario: #6c757d;
+    --texto-atenuado: #6c757d;
+    --texto-sobre-primario: #ffffff;
+
+    /* Color de acento principal por defecto (Azul) */
+    --color-primario: #0d6efd;
+    --color-primario-hover: #0b5ed7;
+    --color-primario-brillo: rgba(13, 110, 253, 0.25);
+    --color-primario-fondo: rgba(13, 110, 253, 0.1);
+    --borde-destacado: rgba(13, 110, 253, 0.45);
+    --texto-destacado: #0d6efd;
+
+    /* Colores semanticos para alertas y estados (exito, peligro, advertencia) */
+    --color-exito: #198754;
+    --color-exito-fondo: #d1e7dd;
+    --color-exito-brillo: rgba(25, 135, 84, 0.2);
+    --texto-alerta-exito: #0f5132;
+
+    --color-peligro: #dc3545;
+    --color-peligro-fondo: #f8d7da;
+    --color-peligro-brillo: rgba(220, 53, 69, 0.2);
+    --texto-alerta-peligro: #842029;
+
+    --color-advertencia: #ffc107;
+    --color-advertencia-fondo: #fff3cd;
+
+    /* Radios de redondeo y sombras suaves */
+    --radio-chico: 0.375rem;
+    --radio-medio: 0.5rem;
+    --radio-grande: 0.5rem;
+    --radio-completo: 50rem;
+
+    --sombra-tarjeta: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    --sombra-brillo: none;
+
+    /* Familias tipograficas del sistema operativo (0% descargas externas) */
+    --fuente-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif;
+    --fuente-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+/* --------------------------------------------------------------------------
+   2. TEMA DE FONDO: MODO OSCURO
+   Se activa cuando el atributo data-tema="oscuro" esta presente en <html>.
+   -------------------------------------------------------------------------- */
+html[data-tema="oscuro"] {
+    color-scheme: dark;
+
+    --fondo-base: #181b1f;
+    --fondo-superficie: #212529;
+    --fondo-tarjeta: #212529;
+    --fondo-tarjeta-hover: #2b3035;
+    --fondo-campo: #2b3035;
+    --fondo-sutil: #2b3035;
+    --fondo-sutil-hover: #343a40;
+    --borde-sutil: #373b3e;
+
+    --fondo-selector: #2b3035;
+    --color-selector: #dee2e6;
+    --borde-selector: #495057;
+
+    --texto-principal: #dee2e6;
+    --texto-secundario: #adb5bd;
+    --texto-atenuado: #868e96;
+    --texto-sobre-primario: #ffffff;
+
+    --color-primario: #0d6efd;
+    --color-primario-hover: #0b5ed7;
+    --color-primario-brillo: rgba(13, 110, 253, 0.25);
+    --color-primario-fondo: rgba(13, 110, 253, 0.15);
+    --borde-destacado: rgba(13, 110, 253, 0.5);
+    --texto-destacado: #6ea8fe;
+
+    --color-exito: #198754;
+    --color-exito-fondo: rgba(25, 135, 84, 0.2);
+    --texto-alerta-exito: #75b798;
+
+    --color-peligro: #dc3545;
+    --color-peligro-fondo: rgba(220, 53, 69, 0.2);
+    --texto-alerta-peligro: #ea868f;
+
+    --color-advertencia-fondo: rgba(255, 193, 7, 0.2);
+
+    --sombra-tarjeta: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.25);
+}
+
+/* --------------------------------------------------------------------------
+   3. PALETAS DE COLOR DE ACENTO PREDEFINIDAS
+   Permite que cada usuario personalice el color principal desde Configuracion.
+   -------------------------------------------------------------------------- */
+html[data-acento="azul"] {
+    --color-primario: #0d6efd;
+    --color-primario-hover: #0b5ed7;
+    --color-primario-brillo: rgba(13, 110, 253, 0.25);
+    --color-primario-fondo: rgba(13, 110, 253, 0.1);
+    --borde-destacado: rgba(13, 110, 253, 0.45);
+    --texto-destacado: #0d6efd;
+}
+html[data-tema="oscuro"][data-acento="azul"] { --texto-destacado: #6ea8fe; }
+
+html[data-acento="esmeralda"] {
+    --color-primario: #198754;
+    --color-primario-hover: #157347;
+    --color-primario-brillo: rgba(25, 135, 84, 0.25);
+    --color-primario-fondo: rgba(25, 135, 84, 0.1);
+    --borde-destacado: rgba(25, 135, 84, 0.45);
+    --texto-destacado: #198754;
+}
+html[data-tema="oscuro"][data-acento="esmeralda"] { --texto-destacado: #75b798; }
+
+html[data-acento="violeta"] {
+    --color-primario: #6610f2;
+    --color-primario-hover: #520dc2;
+    --color-primario-brillo: rgba(102, 16, 242, 0.25);
+    --color-primario-fondo: rgba(102, 16, 242, 0.1);
+    --borde-destacado: rgba(102, 16, 242, 0.45);
+    --texto-destacado: #6610f2;
+}
+html[data-tema="oscuro"][data-acento="violeta"] { --texto-destacado: #a370f7; }
+
+html[data-acento="coral"] {
+    --color-primario: #dc3545;
+    --color-primario-hover: #bb2d3b;
+    --color-primario-brillo: rgba(220, 53, 69, 0.25);
+    --color-primario-fondo: rgba(220, 53, 69, 0.1);
+    --borde-destacado: rgba(220, 53, 69, 0.45);
+    --texto-destacado: #dc3545;
+}
+html[data-tema="oscuro"][data-acento="coral"] { --texto-destacado: #ea868f; }
+
+html[data-acento="cian"] {
+    --color-primario: #0dcaf0;
+    --color-primario-hover: #0aa2c0;
+    --color-primario-brillo: rgba(13, 202, 240, 0.25);
+    --color-primario-fondo: rgba(13, 202, 240, 0.12);
+    --borde-destacado: rgba(13, 202, 240, 0.45);
+    --texto-destacado: #0aa2c0;
+}
+html[data-tema="oscuro"][data-acento="cian"] { --texto-destacado: #6edff6; }
+
+html[data-acento="dorado"] {
+    --color-primario: #6c757d;
+    --color-primario-hover: #5c636a;
+    --color-primario-brillo: rgba(108, 117, 125, 0.25);
+    --color-primario-fondo: rgba(108, 117, 125, 0.12);
+    --borde-destacado: rgba(108, 117, 125, 0.45);
+    --texto-destacado: #495057;
+}
+html[data-tema="oscuro"][data-acento="dorado"] { --texto-destacado: #adb5bd; }
+
+/* --------------------------------------------------------------------------
+   4. TIPOGRAFIAS, DENSIDAD VISUAL Y ACCESIBILIDAD
+   -------------------------------------------------------------------------- */
+html[data-fuente="sans"]  { --fuente-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+html[data-fuente="serif"] { --fuente-sans: Georgia, Cambria, "Times New Roman", Times, serif; }
+html[data-fuente="mono"]  { --fuente-sans: SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+/* Densidad comoda (por defecto) y compacta (mas elementos en pantalla) */
+html[data-densidad="comoda"] {
+    --relleno-tarjeta: 20px;
+    --espacio-grilla: 16px;
+}
+html[data-densidad="compacta"] {
+    --relleno-tarjeta: 14px;
+    --espacio-grilla: 12px;
+}
+
+/* Modo de alto contraste para facilitar lectura con proyector encendido */
+html[data-contraste="alto"] {
+    --borde-sutil: #495057;
+}
+html[data-tema="oscuro"][data-contraste="alto"] {
+    --borde-sutil: #adb5bd;
+}
+
+/* Reduccion de animaciones para accesibilidad y ahorro de bateria */
+html[data-movimiento="reducido"] *,
+html[data-movimiento="reducido"] *::before,
+html[data-movimiento="reducido"] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+}
+
+/* Estilo base del cuerpo del documento */
+body {
+    background-color: var(--fondo-base);
+    color: var(--texto-principal);
+    font-family: var(--fuente-sans);
+    font-size: calc(15px * var(--escala-interfaz));
+    min-height: 100vh;
+    line-height: 1.5;
+}
+
+/* --------------------------------------------------------------------------
+   5. ESTRUCTURA PRINCIPAL DEL PANEL Y CABECERA SUPERIOR
+   -------------------------------------------------------------------------- */
+.panel-contenedor {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 16px 14px 48px;
+}
+
+.cabecera-principal {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    box-shadow: var(--sombra-tarjeta);
+}
+
+.marca-titulo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.marca-icono {
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radio-chico);
+    flex-shrink: 0;
+}
+
+.marca-info h1 {
+    font-size: calc(18px * var(--escala-interfaz));
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0;
+}
+
+.marca-info span {
+    font-size: calc(12px * var(--escala-interfaz));
+    color: var(--texto-secundario);
+}
+
+.cabecera-acciones {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* Indicador visual del estado de conexion con el ESP32 */
+.insignia-conexion {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: var(--radio-completo);
+    font-size: calc(11.5px * var(--escala-interfaz));
+    font-weight: 700;
+    text-transform: uppercase;
+    border: 1px solid var(--borde-sutil);
+}
+
+.insignia-conexion.en-linea {
+    background-color: var(--color-exito-fondo);
+    border-color: var(--color-exito);
+    color: var(--texto-alerta-exito);
+}
+
+.insignia-conexion.sin-conexion {
+    background-color: var(--color-peligro-fondo);
+    border-color: var(--color-peligro);
+    color: var(--texto-alerta-peligro);
+}
+
+.pulso-punto {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: currentColor;
+}
+
+/* --------------------------------------------------------------------------
+   6. BARRA DE ESCENAS RAPIDAS DEL AULA (EJECUCION EN 1 CLIC)
+   -------------------------------------------------------------------------- */
+.escenas-seccion {
+    margin-bottom: var(--espacio-grilla);
+}
+
+.escenas-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.barra-escenas {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+
+@media (min-width: 680px) {
+    .barra-escenas {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+.boton-escena {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    text-align: left;
+    color: var(--texto-principal);
+    box-shadow: var(--sombra-tarjeta);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.boton-escena:hover {
+    border-color: var(--color-primario);
+    background-color: var(--fondo-tarjeta-hover);
+}
+
+.boton-escena-peligro:hover {
+    border-color: var(--color-peligro);
+}
+
+.escena-icono {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radio-chico);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--fondo-sutil);
+    border: 1px solid var(--borde-sutil);
+    flex-shrink: 0;
+}
+
+.escena-info strong {
+    display: block;
+    font-size: calc(13.5px * var(--escala-interfaz));
+    font-weight: 600;
+    color: var(--texto-principal);
+}
+
+.escena-info span {
+    display: block;
+    font-size: calc(11.5px * var(--escala-interfaz));
+    color: var(--texto-secundario);
+}
+
+/* --------------------------------------------------------------------------
+   7. GRILLA DE TARJETAS DE CONTROL DEL AULA (AIRE, LUCES, PROYECTOR)
+   -------------------------------------------------------------------------- */
+.grilla-controles {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--espacio-grilla);
+    margin-bottom: 24px;
+    align-items: stretch;
+}
+
+@media (min-width: 920px) {
+    .grilla-controles {
+        grid-template-columns: 1fr 1.25fr;
+        align-items: start;
+    }
+    /* La tarjeta del proyector ocupa dos filas en pantallas anchas */
+    .tarjeta-proyector-destacada {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
+
+.tarjeta-control {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    padding: calc(var(--relleno-tarjeta) * var(--escala-interfaz));
+    box-shadow: var(--sombra-tarjeta);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.control-cabecera {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.control-icono-titulo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.icono-dispositivo {
+    width: 42px;
+    height: 42px;
+    border-radius: var(--radio-chico);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--fondo-sutil);
+    border: 1px solid var(--borde-sutil);
+    color: var(--texto-secundario);
+    flex-shrink: 0;
+}
+
+/* Colores de icono cuando cada equipo esta encendido */
+.icono-dispositivo.luces-encendidas {
+    background-color: var(--color-advertencia-fondo);
+    color: #b45309;
+    border-color: #ffc107;
+}
+html[data-tema="oscuro"] .icono-dispositivo.luces-encendidas {
+    color: #ffc107;
+}
+
+.icono-dispositivo.aire-encendido,
+.icono-dispositivo.proyector-encendido {
+    background-color: var(--color-primario-fondo);
+    color: var(--color-primario);
+    border-color: var(--color-primario);
+}
+
+/* Pastilla que indica si el dispositivo esta ENCENDIDO o APAGADO */
+.estado-pastilla {
+    padding: 4px 10px;
+    border-radius: var(--radio-completo);
+    font-size: calc(11px * var(--escala-interfaz));
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.estado-pastilla.encendido {
+    background-color: var(--color-exito);
+    color: #ffffff;
+}
+
+.estado-pastilla.apagado {
+    background-color: var(--fondo-sutil);
+    color: var(--texto-secundario);
+    border: 1px solid var(--borde-sutil);
+}
+
+.control-botones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+/* --------------------------------------------------------------------------
+   8. SUBBLOQUES DE CONTROL AVANZADO (FUENTES Y AUDIO DEL PROYECTOR)
+   -------------------------------------------------------------------------- */
+.subbloque-control {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.subbloque-etiqueta {
+    font-size: calc(11.5px * var(--escala-interfaz));
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--texto-secundario);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.grilla-botones-opciones {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.boton-opcion-control {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-chico);
+    padding: 8px 10px;
+    color: var(--texto-principal);
+    font-size: calc(13px * var(--escala-interfaz));
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+
+.boton-opcion-control:hover {
+    background-color: var(--fondo-sutil);
+    border-color: var(--color-primario);
+}
+
+.boton-opcion-control.activo {
+    background-color: var(--color-primario);
+    border-color: var(--color-primario);
+    color: #ffffff;
+}
+
+/* Fila integrada para el control de volumen del proyector */
+.proyector-volumen-fila {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: var(--fondo-sutil);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-chico);
+    padding: 6px 10px;
+}
+
+.boton-vol-silencio,
+.boton-vol-paso {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-chico);
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--texto-principal);
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.boton-vol-silencio:hover,
+.boton-vol-paso:hover {
+    background-color: var(--fondo-sutil-hover);
+    border-color: var(--color-primario);
+}
+
+.boton-vol-silencio.activo {
+    background-color: var(--color-peligro);
+    color: #ffffff;
+    border-color: var(--color-peligro);
+}
+
+.boton-vol-silencio.activo .icono-parlante {
+    display: none;
+}
+
+.boton-vol-silencio.activo .icono-parlante-silencio {
+    display: inline-block !important;
+}
+
+.deslizador-volumen-contenedor {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+}
+
+.proyector-volumen-niveles {
+    display: flex;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.boton-vol-nivel {
+    flex: 1;
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-chico);
+    padding: 4px 8px;
+    font-size: calc(12px * var(--escala-interfaz));
+    font-weight: 500;
+    color: var(--texto-secundario);
+    cursor: pointer;
+}
+
+.boton-vol-nivel:hover {
+    background-color: var(--fondo-sutil);
+    color: var(--texto-principal);
+}
+
+.boton-vol-nivel.activo {
+    background-color: var(--color-primario);
+    color: #ffffff;
+    border-color: var(--color-primario);
+}
+
+/* Etiquetas informativas del modelo y protocolo de hardware */
+.etiqueta-equipo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: var(--radio-completo);
+    font-size: calc(11px * var(--escala-interfaz));
+    font-weight: 600;
+}
+
+.etiqueta-equipo-aire {
+    background-color: rgba(13, 202, 240, 0.15);
+    color: #055160;
+    border: 1px solid rgba(13, 202, 240, 0.4);
+}
+html[data-tema="oscuro"] .etiqueta-equipo-aire {
+    color: #6edff6;
+}
+
+.etiqueta-equipo-proyector {
+    background-color: rgba(13, 110, 253, 0.12);
+    color: #084298;
+    border: 1px solid rgba(13, 110, 253, 0.35);
+}
+html[data-tema="oscuro"] .etiqueta-equipo-proyector {
+    color: #6ea8fe;
+}
+
+/* --------------------------------------------------------------------------
+   9. PANEL DE ADMINISTRACION, TELEMETRIA, PESTANAS Y TABLAS
+   -------------------------------------------------------------------------- */
+.contenedor-panel-admin {
+    margin-top: 24px;
+    border-top: 1px solid var(--borde-sutil);
+    padding-top: 18px;
+}
+
+.cabecera-desplegable-admin {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    padding: 12px 16px;
+    cursor: pointer;
+    margin-bottom: 14px;
+}
+
+.titulo-desplegable-admin {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: calc(15px * var(--escala-interfaz));
+    font-weight: 600;
+}
+
+.barra-telemetria {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+@media (min-width: 768px) {
+    .barra-telemetria {
+        grid-template-columns: repeat(5, 1fr);
+    }
+}
+
+.telemetria-item {
+    display: flex;
+    flex-direction: column;
+}
+
+.telemetria-item .etiqueta {
+    font-size: calc(11px * var(--escala-interfaz));
+    text-transform: uppercase;
+    color: var(--texto-secundario);
+    margin-bottom: 2px;
+}
+
+.telemetria-item .valor {
+    font-size: calc(13.5px * var(--escala-interfaz));
+    font-weight: 600;
+    font-family: var(--fuente-mono);
+}
+
+.seccion-pestanas.colapsado {
+    display: none;
+}
+
+.navegacion-pestanas-barra {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--borde-sutil);
+    margin-bottom: 16px;
+    overflow-x: auto;
+}
+
+.boton-pestana {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    font-size: calc(13.5px * var(--escala-interfaz));
+    font-weight: 500;
+    color: var(--texto-secundario);
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: var(--radio-chico) var(--radio-chico) 0 0;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.boton-pestana:hover {
+    color: var(--color-primario);
+    background-color: var(--fondo-sutil);
+}
+
+.boton-pestana.activo {
+    color: var(--color-primario);
+    background-color: var(--fondo-tarjeta);
+    border-color: var(--borde-sutil);
+    font-weight: 600;
+}
+
+.contenido-pestana {
+    display: none;
+}
+
+.contenido-pestana.activo {
+    display: block;
+}
+
+.tarjeta-seccion {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    padding: 18px;
+}
+
+.seccion-encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.etiqueta-codigo {
+    font-family: var(--fuente-mono);
+    background-color: var(--fondo-sutil);
+    border: 1px solid var(--borde-sutil);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: calc(12px * var(--escala-interfaz));
+    color: var(--texto-principal);
+}
+
+/* Tablas del panel de administracion adaptadas a modo claro y oscuro */
+.tabla-espacios {
+    background-color: transparent;
+    color: var(--texto-principal);
+}
+
+.tabla-encabezado th {
+    background-color: var(--fondo-sutil) !important;
+    color: var(--texto-secundario) !important;
+    font-size: calc(11.5px * var(--escala-interfaz));
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--borde-sutil);
+    white-space: nowrap;
+}
+
+.tabla-espacios tbody td {
+    padding: 13px 14px;
+    vertical-align: middle;
+}
+
+.espacio-tabla-icono {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radio-chico);
+    background-color: var(--color-primario-fondo);
+    color: var(--color-primario);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 14px;
+}
+
+/* --------------------------------------------------------------------------
+   10. TARJETAS DE RESUMEN DE LA INSTITUCION (INDICADORES RAPIDOS)
+   -------------------------------------------------------------------------- */
+.grilla-resumen {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+@media (min-width: 768px) {
+    .grilla-resumen {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+.tarjeta-resumen {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.tarjeta-resumen:hover {
+    border-color: var(--color-primario);
+}
+
+.resumen-icono {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radio-chico);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.resumen-verde { background-color: rgba(25, 135, 84, 0.15); color: #198754; }
+.resumen-amarillo { background-color: rgba(255, 193, 7, 0.18); color: #d97706; }
+.resumen-celeste { background-color: rgba(13, 202, 240, 0.15); color: #0aa2c0; }
+.resumen-azul { background-color: rgba(13, 110, 253, 0.15); color: #0d6efd; }
+
+html[data-tema="oscuro"] .resumen-verde { color: #75b798; }
+html[data-tema="oscuro"] .resumen-amarillo { color: #ffc107; }
+html[data-tema="oscuro"] .resumen-celeste { color: #6edff6; }
+html[data-tema="oscuro"] .resumen-azul { color: #6ea8fe; }
+
+.resumen-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.resumen-etiqueta {
+    font-size: calc(11.5px * var(--escala-interfaz));
+    color: var(--texto-secundario);
+    font-weight: 500;
+}
+
+.resumen-valor {
+    font-size: calc(20px * var(--escala-interfaz));
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--texto-principal);
+}
+
+/* Etiquetas de tipos de espacio personalizados */
+.etiqueta-tipo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--radio-completo);
+    background-color: var(--fondo-sutil);
+    border: 1px solid var(--borde-sutil);
+    font-size: calc(12.5px * var(--escala-interfaz));
+    font-weight: 500;
+    color: var(--texto-principal);
+}
+
+.etiqueta-tipo-borrar {
+    background: transparent;
+    border: none;
+    color: var(--texto-secundario);
+    padding: 0 2px;
+    line-height: 1;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.etiqueta-tipo-borrar:hover {
+    color: var(--color-peligro);
+}
+
+/* Grilla responsiva para formularios del panel administrativo */
+.formulario-grilla {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+@media (min-width: 640px) {
+    .formulario-grilla {
+        grid-template-columns: repeat(4, 1fr);
+    }
+    .ocupar-2-col { grid-column: span 2; }
+    .ocupar-4-col { grid-column: span 4; }
+}
+
+.campo-grupo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.campo-grupo label {
+    font-size: calc(12.5px * var(--escala-interfaz));
+    font-weight: 500;
+    color: var(--texto-secundario);
+    margin-bottom: 0;
+}
+
+/* Botones de accion y mensajes de alerta */
+.boton-grande {
+    padding: 10px 16px;
+    font-weight: 600;
+}
+
+.boton-bloque {
+    width: 100%;
+}
+
+.alerta-error {
+    background-color: var(--color-peligro-fondo);
+    border: 1px solid var(--color-peligro);
+    color: var(--texto-alerta-peligro);
+}
+
+.alerta-exito {
+    background-color: var(--color-exito-fondo);
+    border: 1px solid var(--color-exito);
+    color: var(--texto-alerta-exito);
+}
+
+/* --------------------------------------------------------------------------
+   11. VENTANA MODAL DEL CENTRO DE CONFIGURACION Y PERFIL
+   -------------------------------------------------------------------------- */
+.ventana-fondo {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1055;
+    padding: 16px;
+}
+
+.ventana-fondo.activo {
+    display: flex;
+}
+
+.ventana-panel {
+    background-color: var(--fondo-superficie);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-medio);
+    width: 100%;
+    max-width: 580px;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.ventana-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--borde-sutil);
+}
+
+.ventana-pestanas {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    background-color: var(--fondo-sutil);
+    border-bottom: 1px solid var(--borde-sutil);
+    padding: 6px 10px 0;
+    gap: 4px;
+}
+
+.ventana-boton-pestana {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 8px 6px;
+    font-size: calc(12.5px * var(--escala-interfaz));
+    font-weight: 500;
+    color: var(--texto-secundario);
+    cursor: pointer;
+}
+
+.ventana-boton-pestana.activo {
+    color: var(--color-primario);
+    border-bottom-color: var(--color-primario);
+    font-weight: 600;
+}
+
+.ventana-cuerpo {
+    padding: 18px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.panel-pestana-config {
+    display: none;
+}
+
+.panel-pestana-config.activo {
+    display: block;
+}
+
+.grupo-preferencia {
+    margin-bottom: 16px;
+}
+
+.titulo-grupo-preferencia {
+    font-size: calc(11.5px * var(--escala-interfaz));
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--texto-secundario);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.grilla-opciones-preferencia {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+
+.grilla-opciones-preferencia.columnas-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.boton-preferencia {
+    background-color: var(--fondo-tarjeta);
+    border: 1px solid var(--borde-sutil);
+    color: var(--texto-principal);
+    border-radius: var(--radio-chico);
+    padding: 8px 10px;
+    font-size: calc(12.5px * var(--escala-interfaz));
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.boton-preferencia:hover {
+    background-color: var(--fondo-sutil);
+}
+
+.boton-preferencia.activo {
+    background-color: var(--color-primario);
+    border-color: var(--color-primario);
+    color: #ffffff;
+}
+
+.color-circulo {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.fila-color-personalizado,
+.fila-interruptor {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    background-color: var(--fondo-sutil);
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-chico);
+    margin-top: 8px;
+    font-size: calc(13px * var(--escala-interfaz));
+}
+
+.fila-interruptor small {
+    display: block;
+    font-size: calc(11.5px * var(--escala-interfaz));
+    color: var(--texto-secundario);
+}
+
+.envoltura-deslizador-escala {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: calc(12px * var(--escala-interfaz));
+    color: var(--texto-secundario);
+}
+
+.ventana-pie {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--borde-sutil);
+    background-color: var(--fondo-sutil);
+}
+
+/* --------------------------------------------------------------------------
+   12. CONSOLA DE REGISTRO Y SIMULACION
+   -------------------------------------------------------------------------- */
+.grilla-simulador {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+}
+
+@media (min-width: 768px) {
+    .grilla-simulador {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.consola-registro,
+.simulador-consola {
+    background-color: #212529;
+    border: 1px solid var(--borde-sutil);
+    border-radius: var(--radio-chico);
+    padding: 12px;
+    font-family: var(--fuente-mono);
+    font-size: calc(12px * var(--escala-interfaz));
+    color: #f8f9fa;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+/* --------------------------------------------------------------------------
+   13. ADAPTACION RESPONSIVA PARA TELEFONOS MOVILES Y TABLETS
+   -------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+    html, body {
+        overflow-x: hidden;
+    }
+    .panel-contenedor {
+        padding: 10px 10px 36px;
+    }
+    .cabecera-principal {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .cabecera-acciones {
+        width: 100%;
+        justify-content: flex-start;
+        padding-top: 8px;
+        border-top: 1px solid var(--borde-sutil);
+    }
+    .grilla-controles {
+        grid-template-columns: 1fr;
+    }
+    .grilla-opciones-preferencia.columnas-3 {
+        grid-template-columns: 1fr;
+    }
+    .navegacion-pestanas-barra {
+        flex-wrap: nowrap;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+    }
+    .filtros-barra > * {
+        max-width: 100% !important;
+    }
+    .filtros-barra .grupo-entrada,
+    .filtros-barra .campo-selector,
+    .filtros-barra .grupo-botones {
+        width: 100% !important;
+    }
+    .tarjeta-resumen {
+        padding: 12px;
+        gap: 10px;
+    }
+    .resumen-icono {
+        width: 34px;
+        height: 34px;
+        font-size: 16px;
+    }
+    .resumen-valor {
+        font-size: calc(17px * var(--escala-interfaz));
+    }
+    .control-botones {
+        gap: 8px;
+    }
+    .boton-grande {
+        padding: 10px 10px;
+        font-size: calc(13.5px * var(--escala-interfaz));
+    }
+}
