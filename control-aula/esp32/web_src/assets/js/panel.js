@@ -125,7 +125,8 @@
     const formularioPerfilClave = document.getElementById('formularioPerfilClave');
     const avisoPerfilClave = document.getElementById('avisoPerfilClave');
 
-    // Estado sincronizado en memoria del aire acondicionado y el proyector
+    // Estado sincronizado en memoria de luces, aire acondicionado y proyector
+    let estadoLucesActual = false;
     let estadoAire = {
         encendido: false,
         temp: 24,
@@ -783,6 +784,7 @@
 
         // 1. Estado de iluminacion
         const lucesEncendidas = (datos.luces === 1 || datos.luces_reales === 1 || datos.luces_deseadas === 1);
+        estadoLucesActual = lucesEncendidas;
         if (pastillaLuces) {
             pastillaLuces.className = `estado-pastilla ${lucesEncendidas ? 'encendido' : 'apagado'}`;
             pastillaLuces.textContent = lucesEncendidas ? 'ENCENDIDAS' : 'APAGADAS';
@@ -2332,6 +2334,269 @@
             const parametros = construirParametrosRegistro();
             parametros.set('export', 'csv');
             window.location.href = `api/log.php?${parametros.toString()}`;
+        });
+    }
+
+    // -------------------------------------------------------------------------
+    // 16. CONTROL POR MOVIMIENTO DEL CELULAR (SENSOR ACELEROMETRO)
+    //     Lee los ejes X, Y, Z desde DeviceMotionEvent y dispara la accion
+    //     elegida en el ESP32 al inclinar de costado (sin activar la linterna
+    //     de Motorola) o al agitar el telefono.
+    // -------------------------------------------------------------------------
+    const botonToggleAcelerometro = document.getElementById('botonToggleAcelerometro');
+    const textoBotonAcelerometro = document.getElementById('textoBotonAcelerometro');
+    const pastillaAcelerometro = document.getElementById('pastillaAcelerometro');
+    const iconoAcelerometro = document.getElementById('iconoAcelerometro');
+    const selectorGestoAcel = document.getElementById('selectorGestoAcel');
+    const selectorAccionAcel = document.getElementById('selectorAccionAcel');
+    const selectorSensibilidadAcel = document.getElementById('selectorSensibilidadAcel');
+    const acelEjeX = document.getElementById('acelEjeX');
+    const acelEjeY = document.getElementById('acelEjeY');
+    const acelEjeZ = document.getElementById('acelEjeZ');
+    const acelFuerza = document.getElementById('acelFuerza');
+    const barraNivelAcel = document.getElementById('barraNivelAcel');
+    const avisoAcelerometro = document.getElementById('avisoAcelerometro');
+
+    let acelerometroActivo = false;
+    let usandoAcelerometroNativo = false;
+    let recibioLecturaSensor = false;
+    let ultimoDisparoAcelMs = 0;
+    let ultimaActualizacionUiAcelMs = 0;
+    let inicioInclinacionMs = 0;
+    let temporizadorSinSensor = null;
+
+    // Recuperar preferencias guardadas del acelerometro
+    try {
+        const cfgAcel = JSON.parse(localStorage.getItem('control_aula_acel_v1') || '{}');
+        if (selectorGestoAcel && cfgAcel.gesto) selectorGestoAcel.value = cfgAcel.gesto;
+        if (selectorAccionAcel && cfgAcel.accion) selectorAccionAcel.value = cfgAcel.accion;
+        if (selectorSensibilidadAcel && cfgAcel.sensibilidad) selectorSensibilidadAcel.value = cfgAcel.sensibilidad;
+    } catch (e) {}
+
+    function guardarConfigAcelerometro() {
+        try {
+            localStorage.setItem('control_aula_acel_v1', JSON.stringify({
+                gesto: selectorGestoAcel?.value || 'inclinacion',
+                accion: selectorAccionAcel?.value || 'alternar_luces',
+                sensibilidad: selectorSensibilidadAcel?.value || 'normal'
+            }));
+        } catch (e) {}
+    }
+
+    if (selectorGestoAcel) selectorGestoAcel.addEventListener('change', guardarConfigAcelerometro);
+    if (selectorAccionAcel) selectorAccionAcel.addEventListener('change', guardarConfigAcelerometro);
+    if (selectorSensibilidadAcel) selectorSensibilidadAcel.addEventListener('change', guardarConfigAcelerometro);
+
+    // Ejecuta la accion configurada en el ESP32 cuando el acelerometro detecta el gesto
+    async function dispararAccionAcelerometro() {
+        const ahora = Date.now();
+        if (ahora - ultimoDisparoAcelMs < 2400) return; // Bloqueo anti-rebote de 2.4 segundos
+        ultimoDisparoAcelMs = ahora;
+        inicioInclinacionMs = 0;
+
+        const accion = selectorAccionAcel?.value || 'alternar_luces';
+        emitirTonoConfirmacion(980, 90);
+        if (navigator.vibrate) {
+            try { navigator.vibrate([60, 40, 60]); } catch (e) {}
+        }
+
+        if (pastillaAcelerometro) {
+            pastillaAcelerometro.className = 'estado-pastilla encendido';
+            pastillaAcelerometro.textContent = 'DISPARADO';
+            setTimeout(() => {
+                if (acelerometroActivo && pastillaAcelerometro) {
+                    pastillaAcelerometro.textContent = 'ESCUCHANDO';
+                }
+            }, 1400);
+        }
+
+        if (accion === 'alternar_luces') {
+            const nuevoEstado = estadoLucesActual ? 0 : 1;
+            if (avisoAcelerometro) {
+                avisoAcelerometro.textContent = `Gesto detectado: enviando orden para ${nuevoEstado === 1 ? 'encender' : 'apagar'} las luces...`;
+            }
+            await cambiarLuces(nuevoEstado);
+        } else if (accion === 'modo_proyeccion') {
+            if (avisoAcelerometro) avisoAcelerometro.textContent = 'Gesto detectado: activando Modo Proyección...';
+            await ejecutarEscenaAula('modo_proyeccion');
+        } else if (accion === 'cerrar_aula') {
+            if (avisoAcelerometro) avisoAcelerometro.textContent = 'Gesto detectado: ejecutando Cerrar Aula...';
+            await ejecutarEscenaAula('cerrar_aula');
+        }
+    }
+
+    // Procesa los 3 ejes X, Y, Z provenientes tanto del puente nativo Android como del navegador
+    function procesarLecturaAcelerometro(x, y, z) {
+        if (!acelerometroActivo) return;
+        const magnitud = Math.sqrt(x * x + y * y + z * z);
+
+        if (x !== 0 || y !== 0 || z !== 0) {
+            recibioLecturaSensor = true;
+            if (temporizadorSinSensor) {
+                clearTimeout(temporizadorSinSensor);
+                temporizadorSinSensor = null;
+            }
+        }
+
+        const gesto = selectorGestoAcel?.value || 'inclinacion';
+        const sensibilidad = selectorSensibilidadAcel?.value || 'normal';
+
+        // Umbrales segun sensibilidad elegida
+        const umbralesSacudida = { suave: 15.0, normal: 19.0, fuerte: 24.0 };
+        const umbralesInclinacion = { suave: 6.2, normal: 7.4, fuerte: 8.5 };
+        const umbralSac = umbralesSacudida[sensibilidad] || 19.0;
+        const umbralInc = umbralesInclinacion[sensibilidad] || 7.4;
+
+        // Actualizar indicadores visuales cada ~90ms para fluidez sin recargar CPU
+        const ahora = Date.now();
+        if (ahora - ultimaActualizacionUiAcelMs >= 90) {
+            ultimaActualizacionUiAcelMs = ahora;
+            if (acelEjeX) acelEjeX.textContent = x.toFixed(1);
+            if (acelEjeY) acelEjeY.textContent = y.toFixed(1);
+            if (acelEjeZ) acelEjeZ.textContent = z.toFixed(1);
+            if (acelFuerza) acelFuerza.textContent = `${magnitud.toFixed(1)} m/s²`;
+            if (barraNivelAcel) {
+                const porcentaje = gesto === 'inclinacion'
+                    ? Math.min(100, Math.round((Math.abs(x) / umbralInc) * 100))
+                    : Math.min(100, Math.round((Math.max(0, magnitud - 9.8) / (umbralSac - 9.8)) * 100));
+                barraNivelAcel.style.width = `${porcentaje}%`;
+                barraNivelAcel.style.backgroundColor = porcentaje >= 90 ? 'var(--color-exito)' : 'var(--color-primario)';
+            }
+        }
+
+        // Evaluacion del gesto seleccionado
+        if (gesto === 'sacudida') {
+            if (magnitud >= umbralSac) {
+                dispararAccionAcelerometro();
+            }
+        } else {
+            // Modo inclinacion lateral sostenida (~450ms): no dispara la linterna de Motorola
+            if (Math.abs(x) >= umbralInc) {
+                if (inicioInclinacionMs === 0) {
+                    inicioInclinacionMs = ahora;
+                } else if (ahora - inicioInclinacionMs >= 450) {
+                    dispararAccionAcelerometro();
+                }
+            } else {
+                inicioInclinacionMs = 0;
+            }
+        }
+    }
+
+    // Punto de entrada invocado directamente por MainActivity.java (App Android nativa)
+    window.__recibirAcelerometroNativo = function (x, y, z) {
+        procesarLecturaAcelerometro(Number(x || 0), Number(y || 0), Number(z || 0));
+    };
+
+    // Manejador de lecturas del acelerometro en navegadores web (DeviceMotionEvent)
+    function manejarMovimientoDispositivo(evento) {
+        if (!acelerometroActivo) return;
+        const datosAcel = evento.accelerationIncludingGravity || evento.acceleration;
+        if (!datosAcel) return;
+        procesarLecturaAcelerometro(
+            Number(datosAcel.x || 0),
+            Number(datosAcel.y || 0),
+            Number(datosAcel.z || 0)
+        );
+    }
+
+    function desactivarAcelerometro() {
+        acelerometroActivo = false;
+        inicioInclinacionMs = 0;
+        if (usandoAcelerometroNativo && window.AndroidApp && typeof window.AndroidApp.detenerAcelerometro === 'function') {
+            try { window.AndroidApp.detenerAcelerometro(); } catch (e) {}
+        }
+        usandoAcelerometroNativo = false;
+        window.removeEventListener('devicemotion', manejarMovimientoDispositivo);
+        if (temporizadorSinSensor) {
+            clearTimeout(temporizadorSinSensor);
+            temporizadorSinSensor = null;
+        }
+        if (pastillaAcelerometro) {
+            pastillaAcelerometro.className = 'estado-pastilla apagado';
+            pastillaAcelerometro.textContent = 'INACTIVO';
+        }
+        if (iconoAcelerometro) iconoAcelerometro.classList.remove('aire-encendido');
+        if (textoBotonAcelerometro) textoBotonAcelerometro.textContent = 'Activar Acelerómetro';
+        if (barraNivelAcel) barraNivelAcel.style.width = '0%';
+        if (avisoAcelerometro) {
+            avisoAcelerometro.textContent = 'Sensor detenido. Activá el acelerómetro cuando quieras operar el aula por movimiento.';
+        }
+    }
+
+    async function activarAcelerometro() {
+        // 1. Prioridad maxima: usar el acelerometro fisico nativo si estamos en ControlAula.apk
+        if (window.AndroidApp && typeof window.AndroidApp.iniciarAcelerometro === 'function') {
+            const iniciado = window.AndroidApp.iniciarAcelerometro();
+            if (!iniciado) {
+                if (avisoAcelerometro) avisoAcelerometro.textContent = 'Este teléfono Android no dispone de sensor acelerómetro físico.';
+                return;
+            }
+            acelerometroActivo = true;
+            usandoAcelerometroNativo = true;
+            recibioLecturaSensor = false;
+            inicioInclinacionMs = 0;
+        } else {
+            // 2. Respaldo para navegadores web (Chrome, Firefox, Safari)
+            if (typeof window.DeviceMotionEvent === 'undefined') {
+                if (avisoAcelerometro) {
+                    avisoAcelerometro.textContent = window.AndroidApp
+                        ? 'Actualizá ControlAula.apk a la nueva versión para habilitar el acelerómetro nativo en Android.'
+                        : 'Este navegador o computadora no dispone de sensor acelerómetro.';
+                }
+                return;
+            }
+
+            if (typeof window.DeviceMotionEvent.requestPermission === 'function') {
+                try {
+                    const permiso = await window.DeviceMotionEvent.requestPermission();
+                    if (permiso !== 'granted') {
+                        if (avisoAcelerometro) avisoAcelerometro.textContent = 'Permiso de sensor de movimiento denegado por el usuario.';
+                        return;
+                    }
+                } catch (err) {
+                    if (avisoAcelerometro) avisoAcelerometro.textContent = 'No se pudo solicitar permiso del acelerómetro en este navegador.';
+                    return;
+                }
+            }
+
+            acelerometroActivo = true;
+            usandoAcelerometroNativo = false;
+            recibioLecturaSensor = false;
+            inicioInclinacionMs = 0;
+            window.addEventListener('devicemotion', manejarMovimientoDispositivo);
+        }
+
+        if (pastillaAcelerometro) {
+            pastillaAcelerometro.className = 'estado-pastilla encendido';
+            pastillaAcelerometro.textContent = 'ESCUCHANDO';
+        }
+        if (iconoAcelerometro) iconoAcelerometro.classList.add('aire-encendido');
+        if (textoBotonAcelerometro) textoBotonAcelerometro.textContent = 'Desactivar Acelerómetro';
+        if (avisoAcelerometro) {
+            const modoTxt = (selectorGestoAcel?.value === 'sacudida')
+                ? 'Agitá el celular para ejecutar la acción elegida.'
+                : 'Incliná el celular de costado medio segundo para ejecutar la acción elegida.';
+            const origenTxt = usandoAcelerometroNativo ? 'Sensor nativo Android activo.' : 'Sensor activo.';
+            avisoAcelerometro.textContent = `${origenTxt} ${modoTxt}`;
+        }
+
+        // Avisar si tras 2 segundos el navegador no entrego datos (ej. PC o Chrome en HTTP sin permiso)
+        temporizadorSinSensor = setTimeout(() => {
+            if (acelerometroActivo && !recibioLecturaSensor && avisoAcelerometro) {
+                avisoAcelerometro.textContent = 'Sin lecturas del acelerómetro. Si estás en una PC no tiene sensor; si estás en Chrome de Android en http://, habilitá el origen en chrome://flags/#unsafely-treat-insecure-origin-as-secure o instalá ControlAula.apk.';
+            }
+        }, 2000);
+    }
+
+    if (botonToggleAcelerometro) {
+        botonToggleAcelerometro.addEventListener('click', () => {
+            emitirTonoConfirmacion(760, 45);
+            if (acelerometroActivo) {
+                desactivarAcelerometro();
+            } else {
+                activarAcelerometro();
+            }
         });
     }
 

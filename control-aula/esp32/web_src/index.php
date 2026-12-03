@@ -339,6 +339,83 @@
         </main>
 
         <!-- ===================================================================
+             3B. CONTROL POR MOVIMIENTO DEL CELULAR (SENSOR ACELEROMETRO)
+             Utiliza la API DeviceMotionEvent del telefono para leer en tiempo
+             real los ejes X, Y, Z y disparar una accion del aula al agitar o
+             inclinar el dispositivo (modo inclinacion evita conflictos con la
+             linterna por sacudida de equipos Motorola).
+             =================================================================== -->
+        <section class="tarjeta-control tarjeta sombra-chica margen-abajo-3 tarjeta-acelerometro" aria-label="Control por movimiento con acelerómetro">
+            <div class="control-cabecera">
+                <div class="control-icono-titulo">
+                    <div class="icono-dispositivo" id="iconoAcelerometro">
+                        <i class="icono ico-telefono tam-4"></i>
+                    </div>
+                    <div class="control-textos">
+                        <div class="caja-flex alinear-centro separacion-2 flex-envolver">
+                            <h2 class="titulo-6 peso-negrita margen-abajo-0">Control por Movimiento (Acelerómetro)</h2>
+                            <span class="etiqueta-equipo etiqueta-equipo-aire insignia redondeado-pildora">
+                                <i class="icono ico-controles"></i>
+                                <span>Sensor Móvil</span>
+                            </span>
+                        </div>
+                        <p class="margen-abajo-0 texto-secundario texto-chico">Agitá o incliná el celular para operar el aula sin tocar la pantalla</p>
+                    </div>
+                </div>
+                <span id="pastillaAcelerometro" class="estado-pastilla apagado">INACTIVO</span>
+            </div>
+
+            <div class="acel-controles-fila">
+                <button type="button" id="botonToggleAcelerometro" class="boton boton-primario boton-chico relleno-x-3 peso-semi">
+                    <i class="icono ico-encendido"></i>
+                    <span id="textoBotonAcelerometro">Activar Acelerómetro</span>
+                </button>
+
+                <div class="campo-grupo">
+                    <label for="selectorGestoAcel" class="etiqueta-campo">Gesto</label>
+                    <select id="selectorGestoAcel" class="campo-selector selector-chico">
+                        <option value="inclinacion" selected>Inclinar de costado (ideal Motorola)</option>
+                        <option value="sacudida">Agitar celular (sacudida)</option>
+                    </select>
+                </div>
+
+                <div class="campo-grupo">
+                    <label for="selectorAccionAcel" class="etiqueta-campo">Acción en el aula</label>
+                    <select id="selectorAccionAcel" class="campo-selector selector-chico">
+                        <option value="alternar_luces" selected>Encender / Apagar Luces</option>
+                        <option value="modo_proyeccion">Activar Modo Proyección</option>
+                        <option value="cerrar_aula">Cerrar Aula (Apagar Todo)</option>
+                    </select>
+                </div>
+
+                <div class="campo-grupo">
+                    <label for="selectorSensibilidadAcel" class="etiqueta-campo">Sensibilidad</label>
+                    <select id="selectorSensibilidadAcel" class="campo-selector selector-chico">
+                        <option value="suave">Suave</option>
+                        <option value="normal" selected>Normal</option>
+                        <option value="fuerte">Fuerte</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Lecturas en tiempo real de los 3 ejes del sensor (m/s2) -->
+            <div class="lecturas-acelerometro">
+                <div class="lectura-eje"><span>Eje X</span><strong id="acelEjeX">0.0</strong></div>
+                <div class="lectura-eje"><span>Eje Y</span><strong id="acelEjeY">0.0</strong></div>
+                <div class="lectura-eje"><span>Eje Z</span><strong id="acelEjeZ">0.0</strong></div>
+                <div class="lectura-eje"><span>Fuerza</span><strong id="acelFuerza">0.0 m/s²</strong></div>
+            </div>
+
+            <div class="barra-medidor-acel" aria-label="Nivel de movimiento detectado">
+                <div id="barraNivelAcel" class="barra-medidor-relleno" style="width:0%;"></div>
+            </div>
+
+            <div id="avisoAcelerometro" class="texto-chico texto-secundario">
+                Activá el sensor en tu celular para ver los ejes en vivo y controlar el aula por movimiento.
+            </div>
+        </section>
+
+        <!-- ===================================================================
              4. PANEL DE ADMINISTRACION (VISIBLE UNICAMENTE PARA ROL ADMIN)
              Incluye tablero multi-aula, tipos de espacio, horarios automaticos,
              gestion de administradores y registro de eventos exportable a CSV.

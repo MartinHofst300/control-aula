@@ -1,15 +1,17 @@
 package ar.edu.controlaula;
 
 // =============================================================================
-// PROYECTO: Control de Aula - APLICACION ANDROID NATIVA (WEBVIEW LOCAL)
+// PROYECTO: Control de Aula - APLICACION ANDROID NATIVA (WEBVIEW + ACELEROMETRO)
 // ARCHIVO: MainActivity.java
 // Descripcion:
 //   Actividad principal de la aplicacion Android ControlAula.apk.
 //   Envuelve la interfaz web servida localmente por el ESP32 (por defecto en
-//   http://192.168.4.1/) dentro de un visor WebView a pantalla completa con
-//   soporte de cookies de sesion, dialogos nativos, descarga de archivos CSV
-//   y pantalla de reconexion sin conexion para cambiar la direccion IP si hace
-//   falta.
+//   http://192.168.4.1/) dentro de un visor WebView a pantalla completa con:
+//     - Cookies de sesion persistentes y dialogos nativos de Android.
+//     - Descarga de reportes CSV e instaladores.
+//     - Pantalla de reconexion local si el telefono no esta en el Wi-Fi del ESP32.
+//     - Lectura nativa del sensor acelerometro fisico (Sensor.TYPE_ACCELEROMETER)
+//       para enviar los ejes X, Y, Z directo a JavaScript sin requerir HTTPS.
 // =============================================================================
 
 import android.app.Activity;
@@ -18,6 +20,10 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -36,8 +42,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.Toast;
+import java.util.Locale;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
 
     // Constantes para guardar en preferencias del telefono la direccion del ESP32
     private static final String NOMBRE_PREFERENCIAS = "ControlAulaPrefs";
@@ -48,13 +55,26 @@ public class MainActivity extends Activity {
     private WebView visorWeb;
     private String urlBaseActual;
 
+    // Gestor y sensor fisico del acelerometro de Android
+    private SensorManager gestorSensores;
+    private Sensor sensorAcelerometro;
+    private boolean acelerometroActivo = false;
+    private long ultimoEnvioSensorMs = 0;
+
     /**
-     * Se ejecuta al abrir la aplicacion: configura el WebView, habilita cookies,
-     * puente JavaScript nativo, manejadores de descargas y carga el panel del ESP32.
+     * Se ejecuta al abrir la aplicacion: inicializa el acelerometro fisico,
+     * configura el WebView, habilita cookies, puente JavaScript nativo y carga
+     * la interfaz servida por el ESP32.
      */
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Inicializar acceso nativo al acelerometro del dispositivo
+        gestorSensores = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+        if (gestorSensores != null) {
+            sensorAcelerometro = gestorSensores.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
 
         // Recuperar la ultima direccion del ESP32 guardada por el usuario
         SharedPreferences preferencias = getSharedPreferences(NOMBRE_PREFERENCIAS, MODE_PRIVATE);
@@ -179,6 +199,39 @@ public class MainActivity extends Activity {
     }
 
     /**
+     * Recibe cada lectura del acelerometro fisico de Android y la envia a
+     * panel.js mediante evaluateJavascript() cada ~75 ms.
+     */
+    @Override
+    public void onSensorChanged(SensorEvent evento) {
+        if (!acelerometroActivo || evento == null || evento.sensor == null) return;
+        if (evento.sensor.getType() != Sensor.TYPE_ACCELEROMETER) return;
+
+        long ahora = System.currentTimeMillis();
+        if (ahora - ultimoEnvioSensorMs < 75) return;
+        ultimoEnvioSensorMs = ahora;
+
+        final float x = evento.values[0];
+        final float y = evento.values[1];
+        final float z = evento.values[2];
+        final String llamadaJs = String.format(
+            Locale.US,
+            "if(window.__recibirAcelerometroNativo){window.__recibirAcelerometroNativo(%.3f,%.3f,%.3f);}",
+            x, y, z
+        );
+        runOnUiThread(() -> {
+            if (visorWeb != null) {
+                visorWeb.evaluateJavascript(llamadaJs, null);
+            }
+        });
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int precision) {
+        // No se requiere accion especial ante cambios de precision
+    }
+
+    /**
      * Dibuja una pagina local informativa cuando el telefono todavia no esta
      * conectado al Wi-Fi del ESP32, permitiendo reintentar o cambiar la IP.
      */
@@ -228,6 +281,32 @@ public class MainActivity extends Activity {
             getSharedPreferences(NOMBRE_PREFERENCIAS, MODE_PRIVATE).edit().putString(CLAVE_URL, urlFinal).apply();
             runOnUiThread(() -> visorWeb.loadUrl(urlFinal));
         }
+
+        @JavascriptInterface
+        public boolean tieneAcelerometro() {
+            return sensorAcelerometro != null;
+        }
+
+        @JavascriptInterface
+        public boolean iniciarAcelerometro() {
+            if (gestorSensores == null || sensorAcelerometro == null) return false;
+            acelerometroActivo = true;
+            runOnUiThread(() -> {
+                gestorSensores.unregisterListener(MainActivity.this);
+                gestorSensores.registerListener(MainActivity.this, sensorAcelerometro, SensorManager.SENSOR_DELAY_UI);
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void detenerAcelerometro() {
+            acelerometroActivo = false;
+            runOnUiThread(() -> {
+                if (gestorSensores != null) {
+                    gestorSensores.unregisterListener(MainActivity.this);
+                }
+            });
+        }
     }
 
     /**
@@ -243,11 +322,25 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Persiste las cookies en disco cuando la aplicacion pasa a segundo plano.
+     * Reanuda la escucha del acelerometro si estaba activa al volver a la app.
+     */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (acelerometroActivo && gestorSensores != null && sensorAcelerometro != null) {
+            gestorSensores.registerListener(this, sensorAcelerometro, SensorManager.SENSOR_DELAY_UI);
+        }
+    }
+
+    /**
+     * Pausa el acelerometro y guarda cookies en disco al pasar a segundo plano.
      */
     @Override
     protected void onPause() {
         super.onPause();
+        if (gestorSensores != null) {
+            gestorSensores.unregisterListener(this);
+        }
         CookieManager.getInstance().flush();
     }
 }
