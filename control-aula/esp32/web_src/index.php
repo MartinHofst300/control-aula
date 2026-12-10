@@ -1,1066 +1,1124 @@
 <!DOCTYPE html>
 <!-- =========================================================================
-     PLANTILLA FUENTE DEL PANEL PRINCIPAL - CONTROL DE AULA (ESP32 AUTONOMO)
-     Este archivo es la fuente HTML que el script generar_web_assets.py
-     comprime con GZIP y guarda dentro de la memoria Flash del ESP32
-     (archivo control_aula/web_assets.h).
-     La sesion activa y los permisos (administrador o cuenta de aula) se
-     cargan dinamicamente desde /api/sesion.php al abrir la pagina.
+     INTERFAZ PRINCIPAL - CONTROL DE AULA v4.1
+     Diseño claro y directo pensado para cualquier docente o directivo sin
+     conocimientos técnicos: navegación en barra lateral (PC) y barra inferior
+     (celular), textos cotidianos y confirmación en acciones críticas.
      ========================================================================= -->
 <html lang="es" data-tema="claro" data-acento="azul" data-fuente="sans" data-densidad="comoda" data-contraste="normal" data-movimiento="normal">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0d6efd">
+    <meta name="theme-color" content="#1e293b">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Control Aula">
 
-    <!-- Manifiesto e iconos locales para instalacion como aplicacion web (PWA) -->
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
     <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 
-    <!-- Metadatos de sesion completados al iniciar por /api/sesion.php -->
     <meta name="token-csrf" content="">
     <meta name="rol-usuario" content="aula">
     <meta name="id-usuario" content="0">
     <meta name="id-aula-usuario" content="1">
 
-    <title>Panel de Control | Control de Aula</title>
+    <title>Control de Aula</title>
 
-    <!-- Script temprano: aplica tema, color y escala guardados antes de pintar la pantalla -->
     <script>
         window.PREFS_SERVIDOR_DB = null;
         window.AULA_SESION_ID = 1;
         window.ROL_USUARIO = "aula";
         (function () {
             try {
-                var prefsLocal = JSON.parse(localStorage.getItem('control_aula_prefs_v3') || localStorage.getItem('control_aula_prefs_bs5') || '{}');
+                var prefs = JSON.parse(localStorage.getItem('control_aula_prefs_v3') || '{}');
                 var raiz = document.documentElement;
-                var tema = prefsLocal.tema || 'claro';
+                var tema = prefs.tema || 'claro';
                 if (tema === 'auto') {
                     tema = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'claro' : 'oscuro';
                 }
                 raiz.setAttribute('data-tema', tema);
-                raiz.setAttribute('data-acento', prefsLocal.acento || 'azul');
-                if (prefsLocal.fuente) raiz.setAttribute('data-fuente', prefsLocal.fuente);
-                if (prefsLocal.densidad) raiz.setAttribute('data-densidad', prefsLocal.densidad);
-                if (prefsLocal.altoContraste) raiz.setAttribute('data-contraste', 'alto');
-                if (prefsLocal.reducirAnimaciones) raiz.setAttribute('data-movimiento', 'reducido');
-                if (prefsLocal.escalaPct) {
-                    var porcentaje = Math.max(85, Math.min(130, parseInt(prefsLocal.escalaPct, 10) || 100));
-                    raiz.style.setProperty('--escala-interfaz', (porcentaje / 100).toFixed(2));
+                raiz.setAttribute('data-acento', prefs.acento || 'azul');
+                if (prefs.fuente) raiz.setAttribute('data-fuente', prefs.fuente);
+                if (prefs.densidad) raiz.setAttribute('data-densidad', prefs.densidad);
+                if (prefs.altoContraste) raiz.setAttribute('data-contraste', 'alto');
+                if (prefs.reducirAnimaciones) raiz.setAttribute('data-movimiento', 'reducido');
+                if (prefs.escalaPct) {
+                    var pct = Math.max(85, Math.min(130, parseInt(prefs.escalaPct, 10) || 100));
+                    raiz.style.setProperty('--escala-interfaz', (pct / 100).toFixed(2));
                 }
-                if (prefsLocal.acento === 'personalizado' && prefsLocal.colorPersonalizado) {
-                    raiz.style.setProperty('--color-primario', prefsLocal.colorPersonalizado);
-                    raiz.style.setProperty('--color-primario-hover', prefsLocal.colorPersonalizado);
-                    raiz.style.setProperty('--texto-destacado', prefsLocal.colorPersonalizado);
+                if (prefs.acento === 'personalizado' && prefs.colorPersonalizado) {
+                    raiz.style.setProperty('--color-primario', prefs.colorPersonalizado);
+                    raiz.style.setProperty('--color-primario-hover', prefs.colorPersonalizado);
+                    raiz.style.setProperty('--texto-destacado', prefs.colorPersonalizado);
                 }
             } catch (e) {}
         })();
     </script>
 
-    <!-- Hoja de estilos local comprimida en el ESP32 -->
     <link rel="stylesheet" href="assets/css/estilos.css">
 </head>
-<body class="fondo-pagina">
-    <div class="contenedor relleno-y-3 panel-contenedor">
+<body>
+    <div class="armazon-app">
 
-        <!-- ===================================================================
-             1. CABECERA PRINCIPAL (MARCA, ESPACIO, CONEXION Y ACCIONES)
-             =================================================================== -->
-        <header class="fondo-superficie borde redondeado-3 sombra-chica relleno-x-3 relleno-y-2 margen-abajo-3 cabecera-principal">
-            <div class="marca-titulo caja-flex alinear-centro separacion-2">
-                <div class="marca-icono fondo-primario texto-blanco redondeado-2 caja-flex alinear-centro justificar-centro">
-                    <i class="icono ico-red-local tam-5"></i>
+        <!-- ===============================================================
+             1. BARRA LATERAL DE ESCRITORIO (>= 860px)
+             =============================================================== -->
+        <aside class="barra-lateral" aria-label="Navegación principal">
+            <div class="lateral-marca">
+                <div class="lateral-logo">
+                    <i class="icono ico-controles"></i>
                 </div>
-                <div class="marca-info">
-                    <h1 class="titulo-5 peso-negrita margen-abajo-0">Control de Aula</h1>
-                    <span class="texto-secundario texto-chico">Climatización, Iluminación y Proyección</span>
+                <div class="lateral-marca-txt">
+                    <strong>Control de Aula</strong>
+                    <span>Panel Escolar</span>
                 </div>
             </div>
 
-            <div class="cabecera-acciones caja-flex alinear-centro flex-envolver separacion-2">
-                <!-- Selector dinamico de espacio (solo visible para administradores) -->
-                <div id="selectorAulaContenedor" class="selector-aula-contenedor grupo-entrada grupo-entrada-chico" style="width:auto;display:none;">
-                    <label class="texto-grupo-entrada peso-semi" for="selectorAulaCabecera">
-                        <i class="icono ico-puerta margen-der-1 texto-primario"></i>Espacio:
-                    </label>
-                    <select id="selectorAulaCabecera" class="campo-selector selector-chico selector-aula">
-                        <option value="1">Cargando espacios...</option>
-                    </select>
-                </div>
-
-                <!-- Etiqueta fija del salon asignado (solo visible para cuentas de aula) -->
-                <div id="insigniaEspacioFijo" class="insignia-espacio-fijo insignia insignia-clara borde relleno-x-3 relleno-y-2 alinear-centro separacion-2" style="display:none;" title="Espacio físico asignado a esta terminal">
-                    <i id="iconoEspacioFijo" class="icono ico-casa texto-primario"></i>
-                    <span id="nombreEspacioFijo" class="peso-semi">Aula 101</span>
-                </div>
-
-                <!-- Indicador de estado de conexion con el microcontrolador ESP32 -->
-                <div id="insigniaConexion" class="insignia-conexion sin-conexion">
-                    <span class="pulso-punto"></span>
-                    <span id="textoConexion">DESCONECTADO</span>
-                </div>
-
-                <!-- Boton para instalar como aplicacion web (PWA) si el navegador lo permite -->
-                <button type="button" id="botonInstalarPwa" class="boton boton-exito boton-chico relleno-x-3 peso-medio" style="display:none;" title="Instalar como aplicación">
-                    <i class="icono ico-mas-circulo"></i>
-                    <span>Instalar App</span>
+            <nav class="lateral-menu">
+                <span class="lateral-grupo-titulo solo-admin" style="display:none;">Administración</span>
+                <button type="button" class="item-nav solo-admin" data-ir-vista="vista-espacios" style="display:none;">
+                    <i class="icono ico-edificio"></i>
+                    <span>Espacios</span>
+                </button>
+                <button type="button" class="item-nav solo-admin" data-ir-vista="vista-infrarrojo" style="display:none;">
+                    <i class="icono ico-remoto"></i>
+                    <span>Controles Remotos</span>
+                </button>
+                <button type="button" class="item-nav solo-admin" data-ir-vista="vista-horarios" style="display:none;">
+                    <i class="icono ico-reloj"></i>
+                    <span>Horarios</span>
+                </button>
+                <button type="button" class="item-nav solo-admin" data-ir-vista="vista-sistema" style="display:none;">
+                    <i class="icono ico-registro"></i>
+                    <span>Historial y Cuentas</span>
                 </button>
 
-                <!-- Enlace para descargar la aplicacion Android directamente desde el ESP32 -->
-                <a id="botonDescargarApk" href="/ControlAula.apk" download="ControlAula.apk" class="boton boton-borde-exito boton-chico relleno-x-3 peso-medio" title="Descargar aplicación Android (.apk)">
-                    <i class="icono ico-red-local"></i>
-                    <span>App Android</span>
-                </a>
+                <span class="lateral-grupo-titulo">Salón</span>
+                <button type="button" class="item-nav activo" data-ir-vista="vista-aula">
+                    <i class="icono ico-casa"></i>
+                    <span>Control del Aula</span>
+                </button>
+                <button type="button" class="item-nav" data-ir-vista="vista-gestos">
+                    <i class="icono ico-telefono"></i>
+                    <span>Control por Gestos</span>
+                    <span id="puntoGestosLateral" class="punto-activo-nav" style="display:none;"></span>
+                </button>
+            </nav>
 
-                <!-- Boton para abrir la ventana de configuracion de apariencia y perfil -->
-                <button type="button" id="botonAbrirConfig" class="boton boton-borde-primario boton-chico relleno-x-3 peso-medio boton-config-cabecera" title="Centro de Configuración y Perfil">
+            <div class="lateral-pie">
+                <button type="button" class="item-nav" data-ir-vista="vista-ajustes">
                     <i class="icono ico-engranaje"></i>
-                    <span>Configuración</span>
+                    <span class="texto-usuario-sesion">Preferencias</span>
                 </button>
-
-                <!-- Cierre de sesion en el ESP32 -->
-                <a href="logout.php" class="boton boton-borde-peligro boton-chico relleno-x-3 peso-medio" title="Cerrar sesión">
+                <a href="logout.php" class="item-nav item-nav-salir accion-cerrar-sesion">
                     <i class="icono ico-salir"></i>
-                    <span>Salir</span>
+                    <span>Cerrar sesión</span>
                 </a>
             </div>
-        </header>
+        </aside>
 
-        <!-- ===================================================================
-             2. BARRA DE ESCENAS RAPIDAS DEL AULA (1 CLIC)
-             Permite disparar secuencias combinadas de luces, aire y proyector.
-             =================================================================== -->
-        <section class="escenas-seccion margen-abajo-3" aria-label="Escenas rápidas del aula">
-            <span id="avisoEscenas" class="escenas-aviso insignia insignia-exito margen-abajo-2" style="display:none;"></span>
-            <div class="barra-escenas">
-                <button type="button" class="boton-escena tarjeta sombra-chica" data-escena="modo_proyeccion">
-                    <div class="escena-icono texto-primario">
-                        <i class="icono ico-pelicula tam-5"></i>
-                    </div>
-                    <div class="escena-info">
-                        <strong>Modo Proyección</strong>
-                        <span>Apaga las luces del aula y enciende el proyector</span>
-                    </div>
-                </button>
+        <!-- ===============================================================
+             2. COLUMNA PRINCIPAL (BARRA SUPERIOR COMPACTA + VISTAS)
+             =============================================================== -->
+        <div class="columna-principal">
 
-                <button type="button" class="boton-escena tarjeta sombra-chica" data-escena="iniciar_clase">
-                    <div class="escena-icono texto-exito">
-                        <i class="icono ico-pizarra tam-5"></i>
+            <header class="barra-superior">
+                <div class="superior-izquierda">
+                    <div class="selector-espacio-sup solo-admin" style="display:none;">
+                        <i class="icono ico-puerta texto-primario"></i>
+                        <select id="selectorAulaCabecera" class="selector-aula-limpio" aria-label="Espacio activo">
+                            <option value="1">Aula 101</option>
+                        </select>
                     </div>
-                    <div class="escena-info">
-                        <strong>Iniciar Clase</strong>
-                        <span id="descIniciarClase">Enciende luces y aire en 24°C (Frío)</span>
-                    </div>
-                </button>
 
-                <button type="button" class="boton-escena boton-escena-peligro tarjeta sombra-chica" data-escena="cerrar_aula">
-                    <div class="escena-icono texto-peligro">
-                        <i class="icono ico-encendido tam-5"></i>
+                    <div class="etiqueta-espacio-sup solo-aula" style="display:none;">
+                        <i class="icono ico-puerta texto-primario"></i>
+                        <strong class="texto-aula-fija">Aula 101</strong>
                     </div>
-                    <div class="escena-info">
-                        <strong>Cerrar Aula (Apagar Todo)</strong>
-                        <span>Apaga luces, aire acondicionado y proyector</span>
-                    </div>
-                </button>
-            </div>
-        </section>
 
-        <!-- ===================================================================
-             3. GRILLA DE CONTROLES PRINCIPALES DEL AULA
-             =================================================================== -->
-        <main class="grilla-controles">
-
-            <!-- TARJETA 1: CONTROL DE AIRE ACONDICIONADO (EMISION INFRARROJA) -->
-            <article class="tarjeta-control tarjeta sombra-chica">
-                <div class="control-cabecera">
-                    <div class="control-icono-titulo">
-                        <div class="icono-dispositivo" id="iconoAire">
-                            <i class="icono ico-viento tam-4"></i>
-                        </div>
-                        <div class="control-textos">
-                            <div class="caja-flex alinear-centro separacion-2 flex-envolver">
-                                <h2 class="titulo-6 peso-negrita margen-abajo-0">Aire Acondicionado</h2>
-                                <span class="etiqueta-equipo etiqueta-equipo-aire insignia redondeado-pildora" id="etiquetaEquipoAire" title="Equipo compatible Star Series (protocolo Coolix 24 bits)">
-                                    <i class="icono ico-copo-nieve"></i>
-                                    <span id="textoEquipoAire">Star Series · Coolix</span>
-                                </span>
-                            </div>
-                            <p class="margen-abajo-0 texto-secundario texto-chico">Control remoto inteligente de climatización</p>
-                            <span id="colaAireInfo" class="texto-primario peso-semi" style="display:none; font-size:11px; margin-top:2px;"></span>
-                        </div>
+                    <div id="insigniaConexion" class="pildora-enlace sin-conexion" title="Estado de conexión con el aula">
+                        <span class="punto-enlace"></span>
+                        <span id="textoConexion">Conectando</span>
                     </div>
-                    <span id="pastillaAire" class="estado-pastilla apagado">APAGADO</span>
                 </div>
 
-                <!-- Botones principales de encendido y apagado del aire -->
-                <div class="control-botones">
-                    <button type="button" id="botonAireEncender" class="boton boton-primario boton-grande">
-                        <i class="icono ico-encendido"></i>
-                        <span>Encender Aire</span>
+                <div class="superior-derecha">
+                    <button type="button" id="botonTemaRapido" class="boton-icono-sup" title="Cambiar modo claro u oscuro" aria-label="Cambiar tema">
+                        <i id="iconoTemaRapido" class="icono ico-luna"></i>
                     </button>
-                    <button type="button" id="botonAireApagar" class="boton boton-peligro boton-grande">
-                        <i class="icono ico-detener"></i>
-                        <span>Apagar Aire</span>
+                    <button type="button" class="boton-icono-sup solo-movil" data-ir-vista="vista-ajustes" title="Preferencias y perfil" aria-label="Preferencias">
+                        <i class="icono ico-engranaje"></i>
                     </button>
+                    <a href="logout.php" class="boton-icono-sup boton-salir-sup solo-movil accion-cerrar-sesion" title="Cerrar sesión" aria-label="Salir">
+                        <i class="icono ico-salir"></i>
+                    </a>
                 </div>
-            </article>
+            </header>
 
-            <!-- TARJETA 2: CONTROL DE ILUMINACION DEL AULA (MODULO RELE GPIO 26) -->
-            <article class="tarjeta-control tarjeta sombra-chica">
-                <div class="control-cabecera">
-                    <div class="control-icono-titulo">
-                        <div class="icono-dispositivo" id="iconoLuces">
-                            <i class="icono ico-lampara tam-4"></i>
+            <!-- ===========================================================
+                 CONTENEDOR DE VISTAS (UNA SOLA ACTIVA A LA VEZ)
+                 =========================================================== -->
+            <main class="area-trabajo">
+
+                <!-- =======================================================
+                     VISTA 1: CONTROL DEL AULA (DOCENTES Y ADMIN)
+                     ======================================================= -->
+                <section id="vista-aula" class="vista-app activa" aria-label="Control del aula">
+
+                    <!-- Encabezado del salon activo con boton volver para Admin -->
+                    <div class="cabecera-salon-activo">
+                        <div>
+                            <h2 id="tituloSalonActivo" class="vista-titulo">Aula 101</h2>
+                            <p class="vista-descripcion">Control de iluminación, aire acondicionado y proyector.</p>
                         </div>
-                        <div class="control-textos">
-                            <h2 class="titulo-6 peso-negrita margen-abajo-0">Iluminación</h2>
-                            <p class="margen-abajo-0 texto-secundario texto-chico">Circuito general de luminarias del aula</p>
-                        </div>
-                    </div>
-                    <span id="pastillaLuces" class="estado-pastilla apagado">APAGADAS</span>
-                </div>
-
-                <div class="control-botones">
-                    <button type="button" id="botonLucesEncender" class="boton boton-exito boton-grande">
-                        <i class="icono ico-lampara-llena"></i>
-                        <span>Encender Luces</span>
-                    </button>
-                    <button type="button" id="botonLucesApagar" class="boton boton-peligro boton-grande">
-                        <i class="icono ico-lampara-apagada"></i>
-                        <span>Apagar Luces</span>
-                    </button>
-                </div>
-            </article>
-
-            <!-- TARJETA 3: CONTROL DE PROYECTOR MULTIMEDIA (PROTOCOLO EPSON NEC) -->
-            <article class="tarjeta-control tarjeta-proyector-destacada tarjeta sombra-chica">
-                <div class="control-cabecera">
-                    <div class="control-icono-titulo">
-                        <div class="icono-dispositivo" id="iconoProyector">
-                            <i class="icono ico-proyector tam-4"></i>
-                        </div>
-                        <div class="control-textos">
-                            <div class="caja-flex alinear-centro separacion-2 flex-envolver">
-                                <h2 class="titulo-6 peso-negrita margen-abajo-0">Proyector Multimedia</h2>
-                            </div>
-                            <p class="margen-abajo-0 texto-secundario texto-chico">Alimentación, fuente de video y funciones de clase</p>
-                            <span id="colaProyectorInfo" class="texto-primario peso-semi" style="display:none; font-size:11px; margin-top:2px;"></span>
-                        </div>
-                    </div>
-                    <span id="pastillaProyector" class="estado-pastilla apagado">APAGADO</span>
-                </div>
-
-                <!-- Encendido y apagado (apagado usa doble pulso automatico de Epson) -->
-                <div class="control-botones">
-                    <button type="button" id="botonProyectorEncender" class="boton boton-primario boton-grande">
-                        <i class="icono ico-encendido"></i>
-                        <span>Encender</span>
-                    </button>
-                    <button type="button" id="botonProyectorApagar" class="boton boton-peligro boton-grande">
-                        <i class="icono ico-detener"></i>
-                        <span>Apagar</span>
-                    </button>
-                </div>
-
-                <!-- Selector de fuente de video de entrada -->
-                <div class="subbloque-control">
-                    <div class="subbloque-etiqueta">
-                        <span>Fuente de Entrada de Video</span>
-                        <span id="etiquetaProyFuente" class="insignia insignia-secundaria">HDMI 1</span>
-                    </div>
-                    <div class="grilla-botones-opciones columnas-3">
-                        <button type="button" class="boton-opcion-control activo" data-proy-fuente="hdmi1">
-                            <i class="icono ico-hdmi"></i>
-                            <span>HDMI 1</span>
-                        </button>
-                        <button type="button" class="boton-opcion-control" data-proy-fuente="hdmi2">
-                            <i class="icono ico-hdmi"></i>
-                            <span>HDMI 2</span>
-                        </button>
-                        <button type="button" class="boton-opcion-control" data-proy-fuente="vga">
-                            <i class="icono ico-monitor"></i>
-                            <span>VGA</span>
+                        <button type="button" id="botonVolverEspacios" class="boton boton-sutil solo-admin" style="display:none;">
+                            <i class="icono ico-edificio"></i>
+                            <span>Ver todos los espacios</span>
                         </button>
                     </div>
-                </div>
 
-                <!-- Funciones rapidas para el docente: congelar imagen y pantalla en negro -->
-                <div class="subbloque-control">
-                    <div class="subbloque-etiqueta">
-                        <span>Funciones de Clase</span>
-                    </div>
-                    <div class="control-botones">
-                        <button type="button" id="botonProyCongelar" class="boton-opcion-control" title="Congelar imagen proyectada mientras se usa la computadora">
-                            <i class="icono ico-pausa"></i>
-                            <span>Congelar Imagen</span>
-                        </button>
-                        <button type="button" id="botonProySilenciarPantalla" class="boton-opcion-control" title="Ocultar pantalla temporalmente sin apagar la lámpara">
-                            <i class="icono ico-ojo-tachado"></i>
-                            <span>Pantalla en Negro</span>
-                        </button>
-                    </div>
-                </div>
+                    <!-- Control individual por equipo -->
+                    <div class="bento-equipos">
 
-                <!-- Control ergonomico de audio del proyector -->
-                <div class="subbloque-control">
-                    <div class="subbloque-etiqueta">
-                        <span>Audio del Proyector</span>
-                        <span id="textoVolumenProy" class="insignia insignia-primaria">50%</span>
-                    </div>
-
-                    <div class="proyector-volumen-fila">
-                        <button type="button" id="botonProyVolSilencio" class="boton-vol-silencio" title="Silenciar audio" aria-label="Silenciar audio">
-                            <i class="icono ico-volumen-alto icono-parlante"></i>
-                            <i class="icono ico-volumen-silencio icono-parlante-silencio" style="display:none;"></i>
-                        </button>
-
-                        <button type="button" id="botonProyVolMenos" class="boton-vol-paso" title="Bajar volumen (-5%)" aria-label="Bajar volumen">&minus;</button>
-
-                        <div class="deslizador-volumen-contenedor">
-                            <input type="range" id="deslizadorProyVol" class="barra-rango deslizador-rango deslizador-volumen" min="0" max="100" step="5" value="50" aria-label="Barra de volumen del proyector">
-                        </div>
-
-                        <button type="button" id="botonProyVolMas" class="boton-vol-paso" title="Subir volumen (+5%)" aria-label="Subir volumen">&#43;</button>
-                    </div>
-
-                    <!-- Accesos directos de volumen -->
-                    <div class="proyector-volumen-niveles">
-                        <button type="button" class="boton-vol-nivel" data-vol="25">25%</button>
-                        <button type="button" class="boton-vol-nivel" data-vol="50">50%</button>
-                        <button type="button" class="boton-vol-nivel" data-vol="100">100%</button>
-                    </div>
-                </div>
-            </article>
-        </main>
-
-        <!-- ===================================================================
-             3B. CONTROL POR MOVIMIENTO DEL CELULAR (SENSOR ACELEROMETRO)
-             Utiliza la API DeviceMotionEvent del telefono para leer en tiempo
-             real los ejes X, Y, Z y disparar una accion del aula al agitar o
-             inclinar el dispositivo (modo inclinacion evita conflictos con la
-             linterna por sacudida de equipos Motorola).
-             =================================================================== -->
-        <section class="tarjeta-control tarjeta sombra-chica margen-abajo-3 tarjeta-acelerometro" aria-label="Control por movimiento con acelerómetro">
-            <div class="control-cabecera">
-                <div class="control-icono-titulo">
-                    <div class="icono-dispositivo" id="iconoAcelerometro">
-                        <i class="icono ico-telefono tam-4"></i>
-                    </div>
-                    <div class="control-textos">
-                        <div class="caja-flex alinear-centro separacion-2 flex-envolver">
-                            <h2 class="titulo-6 peso-negrita margen-abajo-0">Control por Movimiento (Acelerómetro)</h2>
-                            <span class="etiqueta-equipo etiqueta-equipo-aire insignia redondeado-pildora">
-                                <i class="icono ico-controles"></i>
-                                <span>Sensor Móvil</span>
-                            </span>
-                        </div>
-                        <p class="margen-abajo-0 texto-secundario texto-chico">Agitá o incliná el celular para operar el aula sin tocar la pantalla</p>
-                    </div>
-                </div>
-                <span id="pastillaAcelerometro" class="estado-pastilla apagado">INACTIVO</span>
-            </div>
-
-            <div class="acel-controles-fila">
-                <button type="button" id="botonToggleAcelerometro" class="boton boton-primario boton-chico relleno-x-3 peso-semi">
-                    <i class="icono ico-encendido"></i>
-                    <span id="textoBotonAcelerometro">Activar Acelerómetro</span>
-                </button>
-
-                <div class="campo-grupo">
-                    <label for="selectorGestoAcel" class="etiqueta-campo">Gesto</label>
-                    <select id="selectorGestoAcel" class="campo-selector selector-chico">
-                        <option value="inclinacion" selected>Inclinar de costado (ideal Motorola)</option>
-                        <option value="sacudida">Agitar celular (sacudida)</option>
-                    </select>
-                </div>
-
-                <div class="campo-grupo">
-                    <label for="selectorAccionAcel" class="etiqueta-campo">Acción en el aula</label>
-                    <select id="selectorAccionAcel" class="campo-selector selector-chico">
-                        <option value="alternar_luces" selected>Encender / Apagar Luces</option>
-                        <option value="modo_proyeccion">Activar Modo Proyección</option>
-                        <option value="cerrar_aula">Cerrar Aula (Apagar Todo)</option>
-                    </select>
-                </div>
-
-                <div class="campo-grupo">
-                    <label for="selectorSensibilidadAcel" class="etiqueta-campo">Sensibilidad</label>
-                    <select id="selectorSensibilidadAcel" class="campo-selector selector-chico">
-                        <option value="suave">Suave</option>
-                        <option value="normal" selected>Normal</option>
-                        <option value="fuerte">Fuerte</option>
-                    </select>
-                </div>
-            </div>
-
-            <!-- Lecturas en tiempo real de los 3 ejes del sensor (m/s2) -->
-            <div class="lecturas-acelerometro">
-                <div class="lectura-eje"><span>Eje X</span><strong id="acelEjeX">0.0</strong></div>
-                <div class="lectura-eje"><span>Eje Y</span><strong id="acelEjeY">0.0</strong></div>
-                <div class="lectura-eje"><span>Eje Z</span><strong id="acelEjeZ">0.0</strong></div>
-                <div class="lectura-eje"><span>Fuerza</span><strong id="acelFuerza">0.0 m/s²</strong></div>
-            </div>
-
-            <div class="barra-medidor-acel" aria-label="Nivel de movimiento detectado">
-                <div id="barraNivelAcel" class="barra-medidor-relleno" style="width:0%;"></div>
-            </div>
-
-            <div id="avisoAcelerometro" class="texto-chico texto-secundario">
-                Activá el sensor en tu celular para ver los ejes en vivo y controlar el aula por movimiento.
-            </div>
-        </section>
-
-        <!-- ===================================================================
-             4. PANEL DE ADMINISTRACION (VISIBLE UNICAMENTE PARA ROL ADMIN)
-             Incluye tablero multi-aula, tipos de espacio, horarios automaticos,
-             gestion de administradores y registro de eventos exportable a CSV.
-             =================================================================== -->
-        <div class="contenedor-panel-admin" id="contenedorPanelAdmin" style="display:none;">
-            <div class="cabecera-desplegable-admin tarjeta sombra-chica" id="botonAlternarPanelAdmin" role="button" tabindex="0" aria-expanded="true">
-                <div class="titulo-desplegable-admin">
-                    <i class="icono ico-escudo-tilde texto-primario tam-5"></i>
-                    <span>Panel de Administración</span>
-                </div>
-                <span class="boton boton-borde-secundario boton-chico" id="textoAlternarAdmin">Ocultar herramientas</span>
-            </div>
-
-            <section id="contenedorAdminTecnico" class="seccion-pestanas">
-                <nav class="navegacion-pestanas-barra navegacion navegacion-pestanas margen-abajo-3" aria-label="Pestañas de administración">
-                    <button type="button" class="boton-pestana enlace-pestana activo" data-destino="pestana-aulas">
-                        <i class="icono ico-edificio"></i>
-                        <span>Gestión de Aulas</span>
-                    </button>
-                    <button type="button" class="boton-pestana enlace-pestana" data-destino="pestana-horarios">
-                        <i class="icono ico-historial"></i>
-                        <span>Horarios Automáticos</span>
-                    </button>
-                    <button type="button" class="boton-pestana enlace-pestana" data-destino="pestana-usuarios">
-                        <i class="icono ico-credencial"></i>
-                        <span>Administradores</span>
-                    </button>
-                    <button type="button" class="boton-pestana enlace-pestana" data-destino="pestana-registro">
-                        <i class="icono ico-registro"></i>
-                        <span>Registro de Eventos</span>
-                    </button>
-                </nav>
-
-                <!-- PESTANA 1: RESUMEN, TABLERO MULTI-AULA, TIPOS Y CATALOGO -->
-                <div id="pestana-aulas" class="contenido-pestana activo">
-                    <!-- Indicadores numericos rapidos de la institucion -->
-                    <div class="grilla-resumen margen-abajo-3" id="resumenColegio">
-                        <div class="tarjeta-resumen tarjeta sombra-chica" data-filtro-resumen="en-linea" role="button" title="Filtrar espacios conectados">
-                            <div class="resumen-icono resumen-verde"><i class="icono ico-wifi"></i></div>
-                            <div class="resumen-info">
-                                <span class="resumen-etiqueta">Espacios Conectados</span>
-                                <strong class="resumen-valor" id="resumenEnLinea">0 / 0</strong>
-                            </div>
-                        </div>
-                        <div class="tarjeta-resumen tarjeta sombra-chica" data-filtro-resumen="encendidos" role="button" title="Filtrar espacios con luces encendidas">
-                            <div class="resumen-icono resumen-amarillo"><i class="icono ico-lampara-llena"></i></div>
-                            <div class="resumen-info">
-                                <span class="resumen-etiqueta">Luces Encendidas</span>
-                                <strong class="resumen-valor" id="resumenLuces">0</strong>
-                            </div>
-                        </div>
-                        <div class="tarjeta-resumen tarjeta sombra-chica" data-filtro-resumen="encendidos" role="button" title="Filtrar espacios con aire encendido">
-                            <div class="resumen-icono resumen-celeste"><i class="icono ico-viento"></i></div>
-                            <div class="resumen-info">
-                                <span class="resumen-etiqueta">Aires Encendidos</span>
-                                <strong class="resumen-valor" id="resumenAires">0</strong>
-                            </div>
-                        </div>
-                        <div class="tarjeta-resumen tarjeta sombra-chica" data-filtro-resumen="encendidos" role="button" title="Filtrar espacios con proyector encendido">
-                            <div class="resumen-icono resumen-azul"><i class="icono ico-proyector-lleno"></i></div>
-                            <div class="resumen-info">
-                                <span class="resumen-etiqueta">Proyectores Activos</span>
-                                <strong class="resumen-valor" id="resumenProyectores">0</strong>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Tablero multi-aula en vivo con apagado selectivo global -->
-                    <div class="tarjeta-seccion tarjeta sombra-chica">
-                        <div class="seccion-encabezado caja-flex justificar-extremos alinear-centro flex-envolver separacion-2">
-                            <div>
-                                <h3 class="titulo-6 peso-negrita margen-abajo-1">Tablero Central Multi-Aula en Tiempo Real</h3>
-                                <p class="texto-secundario texto-chico margen-abajo-0">Monitoreo y control simultáneo de todos los espacios de la institución.</p>
-                            </div>
-                            <div class="caja-flex flex-envolver separacion-2">
-                                <button type="button" class="boton boton-borde-advertencia boton-chico peso-medio boton-apagar-servicio" data-servicio="luces" title="Apagar luces en todas las aulas activas">
-                                    <i class="icono ico-lampara-apagada"></i>
-                                    <span>Apagar Luces</span>
+                        <!-- 1. ILUMINACION -->
+                        <article id="tarjetaLuces" class="ficha-equipo ficha-luces">
+                            <div class="equipo-encabezado">
+                                <div class="equipo-identidad">
+                                    <div id="iconoLuces" class="equipo-icono">
+                                        <i class="icono ico-lampara"></i>
+                                    </div>
+                                    <div>
+                                        <h2 class="equipo-titulo">Luces</h2>
+                                        <span id="estadoTextoLuces" class="equipo-subestado">Apagadas</span>
+                                    </div>
+                                </div>
+                                <button type="button" id="interruptorLuces" class="interruptor-estado" role="switch" aria-checked="false" aria-label="Encender o apagar luces">
+                                    <span class="interruptor-pulgar"></span>
                                 </button>
-                                <button type="button" class="boton boton-borde-info boton-chico peso-medio boton-apagar-servicio" data-servicio="aire" title="Apagar aires acondicionados en todas las aulas activas">
-                                    <i class="icono ico-viento"></i>
-                                    <span>Apagar Aires</span>
-                                </button>
-                                <button type="button" class="boton boton-borde-secundario boton-chico peso-medio boton-apagar-servicio" data-servicio="proyector" title="Apagar proyectores en todas las aulas activas">
-                                    <i class="icono ico-proyector"></i>
-                                    <span>Apagar Proyectores</span>
-                                </button>
-                                <button type="button" id="botonApagarTodasAulas" class="boton boton-peligro boton-chico peso-semi" title="Apagado general de emergencia en todas las aulas">
+                            </div>
+
+                            <button type="button" id="botonSuperficieLuces" class="superficie-toque-luces">
+                                <span id="accionTextoLuces">Tocar para encender las luces</span>
+                            </button>
+
+                            <button type="button" class="acceso-gestos-chip" data-ir-vista="vista-gestos">
+                                <i class="icono ico-telefono"></i>
+                                <span id="resumenGestosAula">Control por movimiento: apagado</span>
+                            </button>
+                        </article>
+
+                        <!-- 2. AIRE ACONDICIONADO (SOLO ENCENDER Y APAGAR) -->
+                        <article id="tarjetaAire" class="ficha-equipo ficha-aire">
+                            <div class="equipo-encabezado">
+                                <div class="equipo-identidad">
+                                    <div id="iconoAire" class="equipo-icono">
+                                        <i class="icono ico-viento"></i>
+                                    </div>
+                                    <div>
+                                        <div class="linea-titulo-marca">
+                                            <h2 class="equipo-titulo">Aire Acondicionado</h2>
+                                            <span id="textoEquipoAire" class="chip-marca">BGH / Star</span>
+                                        </div>
+                                        <span id="subtituloEstadoAire" class="equipo-subestado">Apagado</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="clima-botones-par">
+                                <button type="button" id="botonAireEncender" class="boton-clima-accion btn-clima-on">
                                     <i class="icono ico-encendido"></i>
-                                    <span>Apagar Todo</span>
+                                    <span>Encender</span>
+                                </button>
+                                <button type="button" id="botonAireApagar" class="boton-clima-accion btn-clima-off" disabled>
+                                    <i class="icono ico-detener"></i>
+                                    <span>Apagar</span>
                                 </button>
                             </div>
-                        </div>
+                        </article>
 
-                        <!-- Barra de filtros rapidos del tablero -->
-                        <div class="filtros-barra caja-flex flex-envolver alinear-centro separacion-2 margen-arriba-2 margen-abajo-2">
-                            <div class="grupo-entrada grupo-entrada-chico" style="max-width: 240px;">
-                                <span class="texto-grupo-entrada"><i class="icono ico-buscar"></i></span>
-                                <input type="text" id="filtroTableroTexto" class="campo-texto" placeholder="Buscar espacio...">
+                        <!-- 3. PROYECTOR -->
+                        <article id="tarjetaProyector" class="ficha-equipo ficha-proyector">
+                            <div class="equipo-encabezado">
+                                <div class="equipo-identidad">
+                                    <div id="iconoProyector" class="equipo-icono">
+                                        <i class="icono ico-proyector"></i>
+                                    </div>
+                                    <div>
+                                        <div class="linea-titulo-marca">
+                                            <h2 class="equipo-titulo">Proyector</h2>
+                                            <span id="textoEquipoProy" class="chip-marca">Epson</span>
+                                        </div>
+                                        <span id="subtituloEstadoProy" class="equipo-subestado">Apagado</span>
+                                    </div>
+                                </div>
+                                <button type="button" id="interruptorProyector" class="interruptor-estado" role="switch" aria-checked="false" aria-label="Encender o apagar proyector">
+                                    <span class="interruptor-pulgar"></span>
+                                </button>
                             </div>
-                            <select id="filtroTableroTipo" class="campo-selector selector-chico" style="width: auto; min-width: 165px;">
-                                <option value="">Todos los tipos</option>
-                            </select>
-                            <div class="grupo-botones" role="group" aria-label="Filtro por estado">
-                                <button type="button" class="boton boton-borde-secundario boton-chico activo" data-filtro-estado="todos">Todos</button>
-                                <button type="button" class="boton boton-borde-secundario boton-chico" data-filtro-estado="encendidos">Con equipos encendidos</button>
-                                <button type="button" class="boton boton-borde-secundario boton-chico" data-filtro-estado="en-linea">Solo conectados</button>
-                            </div>
-                        </div>
 
-                        <div id="avisoTableroAulas" class="margen-abajo-2"></div>
-                        <div id="grillaTableroAulas" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-top:12px;">
-                            <div class="texto-centro relleno-y-3 texto-secundario" style="grid-column:1/-1;">Cargando estado de las aulas...</div>
+                            <div id="avisoPulsoProyector" class="aviso-pulso-ir" style="display:none;">
+                                Confirmando apagado del proyector...
+                            </div>
+
+                            <div id="cuerpoControlesProy" class="proyector-controles inactivo">
+                                <div class="bloque-segmentos">
+                                    <span class="etiqueta-diminuta">Cable de video</span>
+                                    <div class="control-segmentado columnas-3" role="group" aria-label="Entrada de video">
+                                        <button type="button" class="segmento-btn activo" data-proy-fuente="hdmi1">HDMI 1</button>
+                                        <button type="button" class="segmento-btn" data-proy-fuente="hdmi2">HDMI 2</button>
+                                        <button type="button" class="segmento-btn" data-proy-fuente="vga">VGA</button>
+                                    </div>
+                                </div>
+
+                                <div class="bloque-segmentos">
+                                    <span class="etiqueta-diminuta">Imagen</span>
+                                    <div class="grilla-2-botones">
+                                        <button type="button" id="botonProyCongelar" class="boton-accion-av">
+                                            <i class="icono ico-pausa"></i>
+                                            <span>Congelar</span>
+                                        </button>
+                                        <button type="button" id="botonProySilenciarPantalla" class="boton-accion-av">
+                                            <i class="icono ico-ojo-tachado"></i>
+                                            <span>Pantalla negra</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="bloque-segmentos">
+                                    <span class="etiqueta-diminuta">Volumen</span>
+                                    <div class="grilla-3-botones">
+                                        <button type="button" id="botonProyVolMenos" class="boton-accion-av">
+                                            <i class="icono ico-menos"></i>
+                                            <span>Bajar</span>
+                                        </button>
+                                        <button type="button" id="botonProyVolSilencio" class="boton-accion-av">
+                                            <i class="icono ico-volumen-silencio"></i>
+                                            <span>Silenciar</span>
+                                        </button>
+                                        <button type="button" id="botonProyVolMas" class="boton-accion-av">
+                                            <i class="icono ico-mas"></i>
+                                            <span>Subir</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+
+                    </div>
+                </section>
+
+                <!-- =======================================================
+                     VISTA 2: CONTROL POR GESTOS (ACELEROMETRO)
+                     ======================================================= -->
+                <section id="vista-gestos" class="vista-app" aria-label="Control por movimiento">
+                    <div class="encabezado-vista">
+                        <div>
+                            <h2 class="vista-titulo">Control por Movimiento</h2>
+                            <p class="vista-descripcion">Prendé o apagá el aula moviendo el teléfono, sin tocar la pantalla.</p>
                         </div>
                     </div>
 
-                    <!-- Gestion de tipos de espacio personalizados -->
-                    <div class="tarjeta-seccion tarjeta sombra-chica margen-arriba-3">
-                        <div class="seccion-encabezado margen-abajo-2">
-                            <div>
-                                <h3 class="titulo-6 peso-negrita margen-abajo-1">Tipos de Espacio</h3>
-                                <p class="texto-secundario texto-chico margen-abajo-0">Creá nuevas categorías (ej. SUM, Biblioteca, Dirección, Preceptoría) para clasificar los salones.</p>
+                    <div class="gestos-disposicion">
+                        <div class="ficha-equipo gestos-principal">
+                            <div class="gestos-visualizador">
+                                <div class="zona-umbral zona-izq">Gesto</div>
+                                <div id="graficoTelefonoInclinacion" class="silueta-telefono">
+                                    <i class="icono ico-telefono"></i>
+                                    <span id="pastillaAcelerometro" class="insignia-gesto">Apagado</span>
+                                </div>
+                                <div class="zona-umbral zona-der">Gesto</div>
+                            </div>
+
+                            <div class="barra-medidor-acel" aria-label="Nivel de movimiento">
+                                <div id="barraNivelAcel" class="barra-medidor-relleno" style="width:0%;"></div>
+                            </div>
+
+                            <p id="avisoAcelerometro" class="gestos-estado-txt">
+                                Tocá el botón de abajo para empezar a usar el sensor del teléfono.
+                            </p>
+
+                            <button type="button" id="botonToggleAcelerometro" class="boton boton-primario boton-grande ancho-100">
+                                <i class="icono ico-encendido"></i>
+                                <span id="textoBotonAcelerometro">Activar control por movimiento</span>
+                            </button>
+
+                            <div class="telemetria-sensor">
+                                <div class="celda-eje"><span>Eje X</span><strong id="acelEjeX">0.0</strong></div>
+                                <div class="celda-eje"><span>Eje Y</span><strong id="acelEjeY">0.0</strong></div>
+                                <div class="celda-eje"><span>Eje Z</span><strong id="acelEjeZ">0.0</strong></div>
+                                <div class="celda-eje"><span>Fuerza</span><strong id="acelFuerza">0.0 m/s²</strong></div>
                             </div>
                         </div>
-                        <div id="avisoTiposEspacio"></div>
-                        <div id="listaTiposEspacio" class="caja-flex flex-envolver separacion-2 margen-abajo-3">
-                            <span class="texto-secundario texto-chico">Cargando tipos...</span>
-                        </div>
-                        <form id="formularioTipoEspacio" class="caja-flex flex-envolver alinear-fin separacion-2 relleno-arriba-2 borde-arriba">
-                            <div class="campo-grupo flex-crecer" style="min-width: 200px;">
-                                <label for="nuevoTipoNombre" class="etiqueta-campo">Nuevo Tipo de Espacio</label>
-                                <input type="text" class="campo-texto campo-chico" id="nuevoTipoNombre" placeholder="ej. Dirección, Sala de Profesores, SUM..." required maxlength="60">
-                            </div>
-                            <div class="campo-grupo" style="min-width: 170px;">
-                                <label for="nuevoTipoIcono" class="etiqueta-campo">Ícono</label>
-                                <select id="nuevoTipoIcono" class="campo-selector selector-chico">
-                                    <option value="ico-puerta">Puerta / Aula</option>
-                                    <option value="ico-procesador">Tecnología / Laboratorio</option>
-                                    <option value="ico-herramientas">Herramientas / Taller</option>
-                                    <option value="ico-personas">Personas / SUM</option>
-                                    <option value="ico-libro">Libros / Biblioteca</option>
-                                    <option value="ico-edificio">Edificio / Sector</option>
-                                    <option value="ico-maletin">Oficina / Dirección</option>
-                                    <option value="ico-computadora">Informática / Sala PC</option>
-                                    <option value="ico-pizarra">Salón de Actos</option>
-                                    <option value="ico-academico">Académico</option>
+
+                        <div class="ficha-equipo gestos-ajustes">
+                            <div class="bloque-segmentos">
+                                <label class="etiqueta-campo" for="selectorGestoAcel">Cómo mover el teléfono</label>
+                                <select id="selectorGestoAcel" class="campo-selector">
+                                    <option value="inclinacion" selected>Inclinar de costado (ideal Motorola)</option>
+                                    <option value="sacudida">Agitar el teléfono</option>
                                 </select>
                             </div>
-                            <button type="submit" class="boton boton-primario boton-chico relleno-x-3 peso-medio">
-                                <i class="icono ico-mas-circulo"></i>
-                                <span>Agregar Tipo</span>
+
+                            <div class="bloque-segmentos">
+                                <label class="etiqueta-campo" for="selectorAccionAcel">Qué hacer en el aula</label>
+                                <select id="selectorAccionAcel" class="campo-selector">
+                                    <option value="alternar_luces" selected>Prender / Apagar las luces</option>
+                                    <option value="modo_proyeccion">Activar Modo Proyección</option>
+                                    <option value="cerrar_aula">Apagar todo el aula</option>
+                                </select>
+                            </div>
+
+                            <div class="bloque-segmentos">
+                                <label class="etiqueta-campo" for="selectorSensibilidadAcel">Sensibilidad</label>
+                                <select id="selectorSensibilidadAcel" class="campo-selector">
+                                    <option value="suave">Suave</option>
+                                    <option value="normal" selected>Normal</option>
+                                    <option value="fuerte">Firme</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =======================================================
+                     VISTA 3: ESPACIOS (SOLO ADMIN - DISEÑO LIMPIO Y LIVIANO)
+                     ======================================================= -->
+                <section id="vista-espacios" class="vista-app solo-admin" style="display:none;" aria-label="Gestión de espacios">
+                    <div class="encabezado-vista">
+                        <div>
+                            <h2 class="vista-titulo">Espacios de la Escuela</h2>
+                            <p id="resumenTextoEscuela" class="vista-descripcion">Cargando resumen de salones...</p>
+                        </div>
+                        <div class="acciones-encabezado">
+                            <button type="button" id="botonNuevoEspacio" class="boton boton-primario">
+                                <i class="icono ico-mas"></i>
+                                <span>Agregar espacio</span>
                             </button>
-                        </form>
-                    </div>
-
-                    <!-- Catalogo de espacios fisicos y alta/edicion -->
-                    <div class="tarjeta-seccion tarjeta sombra-chica margen-arriba-3">
-                        <div class="seccion-encabezado">
-                            <div>
-                                <h3 class="titulo-6 peso-negrita margen-abajo-1">Catálogo de Espacios Físicos y Cuentas</h3>
-                                <p class="texto-secundario texto-chico margen-abajo-0">Configure aulas, laboratorios, talleres y sus cuentas de acceso.</p>
-                            </div>
-                        </div>
-                        <div id="avisoFormularioAula"></div>
-                        <div class="tabla-desplazable borde redondeado-3">
-                            <table class="tabla tabla-resaltada alinear-medio margen-abajo-0 tabla-espacios">
-                                <thead class="tabla-encabezado">
-                                    <tr>
-                                        <th>Nombre</th>
-                                        <th>Tipo</th>
-                                        <th>Cuenta de Acceso</th>
-                                        <th>Estado</th>
-                                        <th class="texto-derecha">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="cuerpoTablaAulas">
-                                    <tr><td colspan="5" class="texto-centro relleno-y-4 texto-secundario">Cargando listado de espacios...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Formulario de alta y edicion de espacios -->
-                        <div class="margen-arriba-4 relleno-arriba-3 borde-arriba">
-                            <h4 id="tituloFormularioAula" class="titulo-6 peso-negrita texto-secundario margen-abajo-3">Dar de alta nuevo espacio físico</h4>
-                            <form id="formularioAula">
-                                <input type="hidden" id="campoAulaId" value="0">
-                                <div class="formulario-grilla">
-                                    <div class="campo-grupo ocupar-2-col">
-                                        <label for="aulaNombre" class="etiqueta-campo">Nombre del Espacio (y Usuario de Acceso)</label>
-                                        <input type="text" class="campo-texto" id="aulaNombre" placeholder="ej. Aula 102, Laboratorio 2, Taller..." required>
-                                    </div>
-                                    <div class="campo-grupo">
-                                        <label for="aulaTipo" class="etiqueta-campo">Tipo de Espacio</label>
-                                        <select id="aulaTipo" class="campo-selector" required>
-                                            <option value="Aula">Aula</option>
-                                            <option value="Laboratorio">Laboratorio</option>
-                                            <option value="Taller">Taller</option>
-                                        </select>
-                                    </div>
-                                    <div class="campo-grupo">
-                                        <label for="aulaClave" id="etiquetaAulaClave" class="etiqueta-campo">Contraseña de Acceso</label>
-                                        <input type="password" class="campo-texto" id="aulaClave" placeholder="Dejar en blanco para mantener o usar aula123">
-                                    </div>
-                                </div>
-                                <div class="caja-flex separacion-2 margen-arriba-2">
-                                    <button type="submit" class="boton boton-primario">
-                                        <i class="icono ico-tilde-circulo"></i>
-                                        <span id="textoBotonGuardarAula">Guardar Espacio</span>
-                                    </button>
-                                    <button type="button" id="botonLimpiarFormularioAula" class="boton boton-borde-secundario">Cancelar / Limpiar</button>
-                                </div>
-                            </form>
+                            <button type="button" id="botonApagarTodasAulas" class="boton boton-peligro">
+                                <i class="icono ico-encendido"></i>
+                                <span>Apagar todo</span>
+                            </button>
                         </div>
                     </div>
-                </div>
 
-                <!-- PESTANA 2: HORARIOS DE CIERRE AUTOMATICO (AHORRO ENERGETICO) -->
-                <div id="pestana-horarios" class="contenido-pestana">
-                    <div class="tarjeta-seccion tarjeta sombra-chica">
-                        <div class="seccion-encabezado caja-flex justificar-extremos alinear-centro flex-envolver separacion-2">
-                            <div>
-                                <h3 class="titulo-6 peso-negrita margen-abajo-1">Horarios de Cierre Automático (Ahorro Energético)</h3>
-                                <p class="texto-secundario texto-chico margen-abajo-0">Programá el apagado automático al finalizar cada turno para evitar consumos innecesarios.</p>
+                    <!-- Barra simple de busqueda + filtro + categorias -->
+                    <div class="barra-herramientas-admin">
+                        <div class="filtros-espacios">
+                            <div class="entrada-con-icono entrada-compacta">
+                                <i class="icono ico-buscar"></i>
+                                <input type="text" id="filtroTableroTexto" class="campo-texto campo-chico" placeholder="Buscar salón...">
                             </div>
-                            <span class="insignia insignia-secundaria relleno-x-3 relleno-y-2" id="insigniaHoraServidor">
-                                <i class="icono ico-reloj margen-der-1"></i>Hora equipo: --:--
+                            <select id="filtroTableroEstado" class="campo-selector selector-chico" style="width:auto;">
+                                <option value="todos">Todos los salones</option>
+                                <option value="encendidos">Solo con equipos encendidos</option>
+                            </select>
+                        </div>
+
+                        <div class="acciones-corte-global">
+                            <button type="button" id="botonAbrirModalTipos" class="boton boton-sutil boton-chico">
+                                <i class="icono ico-edificio"></i>
+                                <span>Categorías</span>
+                            </button>
+                            <button type="button" id="botonAbrirApagadoSelectivo" class="boton boton-sutil boton-chico">
+                                <span>Apagar por servicio</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Grilla liviana de salones -->
+                    <div id="grillaTableroAulas" class="grilla-tarjetas-espacios">
+                        <div class="estado-vacio">Cargando espacios...</div>
+                    </div>
+                </section>
+
+                <!-- =======================================================
+                     VISTA 4: CONTROLES REMOTOS Y MARCAS (SOLO ADMIN)
+                     ======================================================= -->
+                <section id="vista-infrarrojo" class="vista-app solo-admin" style="display:none;" aria-label="Controles remotos de equipos">
+                    <div class="encabezado-vista">
+                        <div>
+                            <h2 class="vista-titulo">Controles Remotos de Equipos</h2>
+                            <p class="vista-descripcion">Si se cambia un aire acondicionado o proyector, agregá la marca nueva o copiá los botones desde su control remoto.</p>
+                        </div>
+                        <div class="acciones-encabezado">
+                            <button type="button" id="botonNuevoPerfilIr" class="boton boton-primario">
+                                <i class="icono ico-mas"></i>
+                                <span>Agregar nueva marca</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Asignacion directa de marca al espacio seleccionado -->
+                    <div class="ficha-equipo franja-asignacion-ir">
+                        <div class="asignacion-ir-info">
+                            <strong>Equipos instalados en <span id="nombreAulaAsignacionIr" class="texto-primario">Aula 101</span></strong>
+                            <span>Elegí qué marca de aire y de proyector tiene este salón.</span>
+                        </div>
+                        <div class="asignacion-ir-controles">
+                            <div class="campo-inline">
+                                <label for="selectorAsignarAireIr">Marca de aire</label>
+                                <select id="selectorAsignarAireIr" class="campo-selector selector-chico"></select>
+                            </div>
+                            <div class="campo-inline">
+                                <label for="selectorAsignarProyIr">Marca de proyector</label>
+                                <select id="selectorAsignarProyIr" class="campo-selector selector-chico"></select>
+                            </div>
+                            <button type="button" id="botonGuardarAsignacionIr" class="boton boton-primario boton-chico">
+                                <i class="icono ico-tilde"></i>
+                                <span>Guardar</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Catalogo de marcas guardadas -->
+                    <div class="columnas-2-ir">
+                        <div class="ficha-equipo">
+                            <div class="subencabezado-ficha">
+                                <h3><i class="icono ico-viento texto-primario"></i> Marcas de Aire Acondicionado</h3>
+                            </div>
+                            <div id="listaPerfilesAire" class="lista-perfiles-ir"></div>
+                        </div>
+
+                        <div class="ficha-equipo">
+                            <div class="subencabezado-ficha">
+                                <h3><i class="icono ico-proyector texto-primario"></i> Marcas de Proyector</h3>
+                            </div>
+                            <div id="listaPerfilesProy" class="lista-perfiles-ir"></div>
+                        </div>
+                    </div>
+
+                    <!-- Lector de controles remotos -->
+                    <div class="ficha-equipo margen-arriba-3">
+                        <div class="subencabezado-ficha caja-flex justificar-extremos alinear-centro flex-envolver separacion-2">
+                            <div>
+                                <h3><i class="icono ico-remoto texto-primario"></i> Lector de Control Remoto</h3>
+                                <p class="texto-secundario texto-chico margen-abajo-0">Apuntá cualquier control remoto hacia la caja del aula y apretá un botón para copiar su señal.</p>
+                            </div>
+                            <div class="caja-flex separacion-2">
+                                <button type="button" id="botonRefrescarCapturasIr" class="boton boton-sutil boton-chico">Actualizar</button>
+                                <button type="button" id="botonLimpiarCapturasIr" class="boton boton-sutil boton-chico">Limpiar</button>
+                            </div>
+                        </div>
+                        <div id="listaCapturasRecientesIr" class="lista-capturas-ir">
+                            <div class="estado-vacio-chico">Todavía no se recibió ninguna señal de control remoto.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =======================================================
+                     VISTA 5: HORARIOS AUTOMATICOS (SOLO ADMIN)
+                     ======================================================= -->
+                <section id="vista-horarios" class="vista-app solo-admin" style="display:none;" aria-label="Horarios automáticos">
+                    <div class="encabezado-vista">
+                        <div>
+                            <h2 class="vista-titulo">Horarios de Apagado Automático</h2>
+                            <p class="vista-descripcion">Programá a qué hora se apagan los equipos al terminar cada turno.</p>
+                        </div>
+                        <div class="acciones-encabezado">
+                            <span id="insigniaHoraServidor" class="chip-reloj">
+                                <i class="icono ico-reloj"></i><span>Hora: --:--</span>
                             </span>
-                        </div>
-                        <div id="avisoFormularioHorario"></div>
-                        <div class="tabla-desplazable borde redondeado-3">
-                            <table class="tabla tabla-resaltada alinear-medio margen-abajo-0 tabla-espacios">
-                                <thead class="tabla-encabezado">
-                                    <tr>
-                                        <th>Regla</th>
-                                        <th>Hora</th>
-                                        <th>Días</th>
-                                        <th>Acción</th>
-                                        <th>Estado</th>
-                                        <th class="texto-derecha">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="cuerpoTablaHorarios">
-                                    <tr><td colspan="6" class="texto-centro relleno-y-4 texto-secundario">Cargando horarios automáticos...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="margen-arriba-4 relleno-arriba-3 borde-arriba">
-                            <h4 class="titulo-6 peso-negrita texto-secundario margen-abajo-3">Programar nuevo horario de apagado</h4>
-                            <form id="formularioHorario">
-                                <div class="formulario-grilla">
-                                    <div class="campo-grupo">
-                                        <label for="horarioNombre" class="etiqueta-campo">Nombre de la Regla</label>
-                                        <input type="text" class="campo-texto" id="horarioNombre" placeholder="ej. Cierre Turno Tarde" required maxlength="100">
-                                    </div>
-                                    <div class="campo-grupo">
-                                        <label for="horarioHora" class="etiqueta-campo">Hora de Ejecución</label>
-                                        <input type="time" class="campo-texto" id="horarioHora" value="18:30" required>
-                                    </div>
-                                    <div class="campo-grupo">
-                                        <label for="horarioDias" class="etiqueta-campo">Días de la Semana</label>
-                                        <select id="horarioDias" class="campo-selector">
-                                            <option value="1,2,3,4,5" selected>Lunes a Viernes</option>
-                                            <option value="1,2,3,4,5,6">Lunes a Sábado</option>
-                                            <option value="1,2,3,4,5,6,7">Todos los días</option>
-                                        </select>
-                                    </div>
-                                    <div class="campo-grupo">
-                                        <label for="horarioAccion" class="etiqueta-campo">Qué Apagar</label>
-                                        <select id="horarioAccion" class="campo-selector">
-                                            <option value="todo" selected>Todo (Luces, Aire y Proyector)</option>
-                                            <option value="luces">Solo Luces</option>
-                                            <option value="aire">Solo Aires Acondicionados</option>
-                                            <option value="proyector">Solo Proyectores</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <div class="caja-flex separacion-2 margen-arriba-2">
-                                    <button type="submit" class="boton boton-primario">
-                                        <i class="icono ico-reloj-lleno"></i>
-                                        <span>Guardar Horario</span>
-                                    </button>
-                                </div>
-                            </form>
+                            <button type="button" id="botonNuevoHorario" class="boton boton-primario">
+                                <i class="icono ico-mas"></i>
+                                <span>Nuevo horario</span>
+                            </button>
                         </div>
                     </div>
-                </div>
 
-                <!-- PESTANA 3: GESTION DE ADMINISTRADORES Y DIRECTIVOS -->
-                <div id="pestana-usuarios" class="contenido-pestana">
-                    <div class="tarjeta-seccion tarjeta sombra-chica">
-                        <div class="seccion-encabezado">
-                            <div>
-                                <h3 class="titulo-6 peso-negrita margen-abajo-1">Administradores y Directivos</h3>
-                                <p class="texto-secundario texto-chico margen-abajo-0">Creá cuentas con acceso administrativo completo para directivos, regentes o preceptores.</p>
-                            </div>
-                        </div>
+                    <div id="listaTarjetasHorarios" class="lista-reglas-horarios">
+                        <div class="estado-vacio">Cargando horarios...</div>
+                    </div>
+                </section>
 
-                        <div class="tabla-desplazable borde redondeado-3">
-                            <table class="tabla tabla-resaltada alinear-medio margen-abajo-0 tabla-espacios">
-                                <thead class="tabla-encabezado">
-                                    <tr>
-                                        <th>Usuario</th>
-                                        <th>Nombre Completo</th>
-                                        <th>Estado</th>
-                                        <th class="texto-derecha">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="cuerpoTablaUsuarios">
-                                    <tr><td colspan="4" class="texto-centro relleno-y-4 texto-secundario">Cargando administradores...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <!-- Formulario de alta y edicion de administradores -->
-                        <div class="margen-arriba-4 relleno-arriba-3 borde-arriba">
-                            <h4 id="tituloFormularioUsuario" class="titulo-6 peso-negrita texto-secundario margen-abajo-3">Dar de alta nuevo administrador</h4>
-                            <div id="avisoFormularioUsuario"></div>
-                            <form id="formularioUsuario">
-                                <input type="hidden" id="usrId" value="0">
-                                <input type="hidden" id="usrRol" value="admin">
-                                <div class="formulario-grilla">
-                                    <div class="campo-grupo">
-                                        <label for="usrUsuario" class="etiqueta-campo">Usuario de acceso</label>
-                                        <input type="text" class="campo-texto" id="usrUsuario" placeholder="ej. direccion, regente" required pattern="[a-zA-Z0-9_.\-]{3,50}">
-                                    </div>
-                                    <div class="campo-grupo ocupar-2-col">
-                                        <label for="usrNombre" class="etiqueta-campo">Nombre Completo / Cargo</label>
-                                        <input type="text" class="campo-texto" id="usrNombre" placeholder="ej. Dirección - Prof. Gómez" required>
-                                    </div>
-                                    <div class="campo-grupo">
-                                        <label for="usrClave" id="etiquetaUsrClave" class="etiqueta-campo">Contraseña</label>
-                                        <input type="password" class="campo-texto" id="usrClave" placeholder="Mínimo 4 caracteres">
-                                    </div>
-                                </div>
-                                <div class="caja-flex separacion-2 margen-arriba-2">
-                                    <button type="submit" class="boton boton-primario">
-                                        <i class="icono ico-persona-tilde"></i>
-                                        <span id="textoBotonGuardarUsuario">Crear Administrador</span>
-                                    </button>
-                                    <button type="button" id="botonLimpiarFormularioUsuario" class="boton boton-borde-secundario">Cancelar / Limpiar</button>
-                                </div>
-                            </form>
+                <!-- =======================================================
+                     VISTA 6: HISTORIAL, CUENTAS Y WI-FI (SOLO ADMIN)
+                     ======================================================= -->
+                <section id="vista-sistema" class="vista-app solo-admin" style="display:none;" aria-label="Historial, cuentas y Wi-Fi">
+                    <div class="encabezado-vista">
+                        <div>
+                            <h2 class="vista-titulo">Historial y Cuentas</h2>
+                            <p class="vista-descripcion">Consultá quién usó cada aula, administrá permisos y revisá el Wi-Fi del salón.</p>
                         </div>
                     </div>
-                </div>
 
-                <!-- PESTANA 4: REGISTRO DE EVENTOS CON FILTROS Y EXPORTACION CSV -->
-                <div id="pestana-registro" class="contenido-pestana">
-                    <div class="tarjeta-seccion tarjeta sombra-chica">
-                        <div class="seccion-encabezado caja-flex justificar-extremos alinear-centro flex-envolver separacion-2">
-                            <div>
-                                <h3 class="titulo-6 peso-negrita margen-abajo-1">Registro de Eventos del Sistema</h3>
-                                <p class="texto-secundario texto-chico margen-abajo-0">Historial completo de encendidos, apagados, inicios de sesión y cierres automáticos.</p>
+                    <div class="control-segmentado barra-subvistas margen-abajo-3" role="tablist">
+                        <button type="button" class="segmento-btn activo" data-subvista-sis="sis-registro">Historial</button>
+                        <button type="button" class="segmento-btn" data-subvista-sis="sis-admins">Administradores</button>
+                        <button type="button" class="segmento-btn" data-subvista-sis="sis-red">Wi-Fi del Aula</button>
+                    </div>
+
+                    <!-- Subvista A: Historial -->
+                    <div id="sis-registro" class="subvista-sistema activa ficha-equipo">
+                        <div class="barra-herramientas-admin margen-abajo-3">
+                            <div class="filtros-espacios">
+                                <select id="filtroRegistroAula" class="campo-selector selector-chico" style="width:auto;">
+                                    <option value="">Todos los espacios</option>
+                                </select>
+                                <select id="filtroRegistroEvento" class="campo-selector selector-chico" style="width:auto;">
+                                    <option value="">Todas las acciones</option>
+                                    <option value="LUCES">Luces</option>
+                                    <option value="AIRE">Aire acondicionado</option>
+                                    <option value="PROYECTOR">Proyector</option>
+                                    <option value="ESCENA">Escenas rápidas</option>
+                                    <option value="SESION">Ingresos</option>
+                                </select>
+                                <div class="entrada-con-icono entrada-compacta">
+                                    <i class="icono ico-buscar"></i>
+                                    <input type="text" id="filtroRegistroTexto" class="campo-texto campo-chico" placeholder="Buscar...">
+                                </div>
                             </div>
-                            <button type="button" id="botonExportarRegistroCsv" class="boton boton-borde-exito boton-chico relleno-x-3 peso-medio">
+                            <button type="button" id="botonExportarRegistroCsv" class="boton boton-sutil boton-chico">
                                 <i class="icono ico-planilla"></i>
-                                <span>Exportar Excel (CSV)</span>
+                                <span>Descargar Excel</span>
                             </button>
                         </div>
 
-                        <!-- Barra de filtros del registro de eventos -->
-                        <div class="filtros-barra caja-flex flex-envolver alinear-centro separacion-2 margen-abajo-3">
-                            <select id="filtroRegistroAula" class="campo-selector selector-chico" style="width: auto; min-width: 170px;">
-                                <option value="">Todos los espacios</option>
-                            </select>
-                            <select id="filtroRegistroEvento" class="campo-selector selector-chico" style="width: auto; min-width: 170px;">
-                                <option value="">Todos los eventos</option>
-                                <option value="LUCES">Luces</option>
-                                <option value="AIRE">Aire Acondicionado</option>
-                                <option value="PROYECTOR">Proyector</option>
-                                <option value="ESCENA">Escenas Rápidas</option>
-                                <option value="APAGADO_GLOBAL">Apagado Global / Horarios</option>
-                                <option value="SESION">Inicios / Cierres de Sesión</option>
-                            </select>
-                            <div class="grupo-entrada grupo-entrada-chico" style="max-width: 240px;">
-                                <span class="texto-grupo-entrada"><i class="icono ico-buscar"></i></span>
-                                <input type="text" id="filtroRegistroTexto" class="campo-texto" placeholder="Buscar en detalle...">
-                            </div>
-                        </div>
-
-                        <div class="tabla-desplazable borde redondeado-3">
-                            <table class="tabla tabla-resaltada alinear-medio margen-abajo-0 tabla-espacios">
-                                <thead class="tabla-encabezado">
+                        <div class="tabla-desplazable">
+                            <table class="tabla tabla-limpia">
+                                <thead>
                                     <tr>
                                         <th>Hora</th>
                                         <th>Espacio</th>
-                                        <th>Origen</th>
-                                        <th>Evento</th>
+                                        <th>Acción</th>
                                         <th>Detalle</th>
                                     </tr>
                                 </thead>
                                 <tbody id="cuerpoTablaRegistro">
-                                    <tr><td colspan="5" class="texto-centro relleno-y-4 texto-secundario">Cargando eventos...</td></tr>
+                                    <tr><td colspan="4" class="estado-vacio-chico">Cargando historial...</td></tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
+
+                    <!-- Subvista B: Administradores -->
+                    <div id="sis-admins" class="subvista-sistema ficha-equipo" style="display:none;">
+                        <div class="subencabezado-ficha caja-flex justificar-extremos alinear-centro">
+                            <h3>Cuentas con permiso directivo</h3>
+                            <button type="button" id="botonNuevoAdmin" class="boton boton-primario boton-chico">
+                                <i class="icono ico-mas"></i>
+                                <span>Agregar administrador</span>
+                            </button>
+                        </div>
+                        <div id="listaTarjetasUsuarios" class="lista-usuarios-admin"></div>
+                    </div>
+
+                    <!-- Subvista C: Wi-Fi del Aula (sin jerga tecnica) -->
+                    <div id="sis-red" class="subvista-sistema ficha-equipo" style="display:none;">
+                        <div class="subencabezado-ficha">
+                            <h3>Conexión Wi-Fi del Aula</h3>
+                            <p class="texto-secundario texto-chico margen-abajo-0">El equipo crea su propia red Wi-Fi para funcionar sin depender de Internet.</p>
+                        </div>
+
+                        <div class="grilla-diagnostico-red">
+                            <div class="dato-red"><span>Nombre del Wi-Fi</span><strong id="redApSsid">ControlAula</strong></div>
+                            <div class="dato-red"><span>Dirección de acceso</span><strong id="redApIp">192.168.4.1</strong></div>
+                            <div class="dato-red"><span>Celulares conectados</span><strong id="redApClientes">0</strong></div>
+                        </div>
+
+                        <div class="borde-arriba relleno-arriba-3 margen-arriba-3">
+                            <h4 class="titulo-6">Conectar al Wi-Fi de la escuela (opcional)</h4>
+                            <p class="texto-secundario texto-chico">Solo hace falta si querés que el reloj del aula se ponga en hora automáticamente por Internet.</p>
+                            <form id="formularioWifiOpcional" class="fila-wifi-opcional">
+                                <input type="text" id="wifiSsidOpcional" class="campo-texto campo-chico" placeholder="Nombre del Wi-Fi escolar">
+                                <input type="password" id="wifiClaveOpcional" class="campo-texto campo-chico" placeholder="Contraseña">
+                                <button type="submit" class="boton boton-primario boton-chico">Conectar</button>
+                                <button type="button" id="botonModoSoloAp" class="boton boton-sutil boton-chico">Restablecer Wi-Fi del aula</button>
+                            </form>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- =======================================================
+                     VISTA 7: PREFERENCIAS Y CUENTA (AMBOS ROLES)
+                     ======================================================= -->
+                <section id="vista-ajustes" class="vista-app" aria-label="Preferencias y cuenta">
+                    <div class="encabezado-vista">
+                        <div>
+                            <h2 class="vista-titulo">Preferencias y Cuenta</h2>
+                            <p class="vista-descripcion">Ajustá el tamaño de letra, los colores y tu contraseña.</p>
+                        </div>
+                    </div>
+
+                    <div class="columnas-2-ajustes">
+                        <div class="ficha-equipo">
+                            <h3 class="subtitulo-ficha">Pantalla y lectura</h3>
+
+                            <div class="bloque-segmentos">
+                                <span class="etiqueta-campo">Modo de pantalla</span>
+                                <div class="control-segmentado columnas-3">
+                                    <button type="button" class="segmento-btn boton-preferencia" data-pref-tema="claro">
+                                        <i class="icono ico-sol"></i><span>Claro</span>
+                                    </button>
+                                    <button type="button" class="segmento-btn boton-preferencia" data-pref-tema="oscuro">
+                                        <i class="icono ico-luna"></i><span>Oscuro</span>
+                                    </button>
+                                    <button type="button" class="segmento-btn boton-preferencia" data-pref-tema="auto">
+                                        <i class="icono ico-contraste"></i><span>Auto</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="bloque-segmentos">
+                                <span class="etiqueta-campo">Color principal</span>
+                                <div class="hilera-colores">
+                                    <button type="button" class="muestra-color boton-preferencia" data-pref-acento="azul" style="--muestra:#2563eb;" title="Azul"></button>
+                                    <button type="button" class="muestra-color boton-preferencia" data-pref-acento="esmeralda" style="--muestra:#059669;" title="Verde"></button>
+                                    <button type="button" class="muestra-color boton-preferencia" data-pref-acento="cian" style="--muestra:#0284c7;" title="Celeste"></button>
+                                    <button type="button" class="muestra-color boton-preferencia" data-pref-acento="violeta" style="--muestra:#4f46e5;" title="Índigo"></button>
+                                    <button type="button" class="muestra-color boton-preferencia" data-pref-acento="coral" style="--muestra:#e11d48;" title="Rojo"></button>
+                                    <button type="button" class="muestra-color boton-preferencia" data-pref-acento="dorado" style="--muestra:#475569;" title="Gris"></button>
+                                    <input type="color" id="campoColorPersonalizado" class="selector-color-libre" value="#2563eb" title="Elegir otro color">
+                                </div>
+                            </div>
+
+                            <div class="bloque-segmentos">
+                                <div class="caja-flex justificar-extremos">
+                                    <span class="etiqueta-campo">Tamaño de letra y botones</span>
+                                    <strong id="etiquetaEscalaPorcentaje" class="texto-primario">100%</strong>
+                                </div>
+                                <input type="range" id="deslizadorEscalaTexto" class="barra-rango" min="85" max="125" step="5" value="100">
+                            </div>
+
+                            <label class="fila-interruptor" for="casillaAltoContraste">
+                                <div>
+                                    <strong>Alto contraste</strong>
+                                    <small>Bordes más nítidos para ver mejor en clase</small>
+                                </div>
+                                <input type="checkbox" id="casillaAltoContraste" class="casilla-marca">
+                            </label>
+
+                            <label class="fila-interruptor" for="casillaReducirAnim">
+                                <div>
+                                    <strong>Sin animaciones</strong>
+                                    <small>Cambios de pantalla instantáneos</small>
+                                </div>
+                                <input type="checkbox" id="casillaReducirAnim" class="casilla-marca">
+                            </label>
+
+                            <button type="button" id="botonRestablecerApariencia" class="boton boton-sutil boton-chico margen-arriba-2">
+                                Volver al diseño original
+                            </button>
+                        </div>
+
+                        <div class="ficha-equipo">
+                            <h3 class="subtitulo-ficha">Mi cuenta</h3>
+                            <div class="ficha-usuario-resumen">
+                                <div>
+                                    <strong id="perfilUsuarioTxt">--</strong>
+                                    <span id="perfilRolTxt">Cuenta</span>
+                                </div>
+                                <span id="perfilRolInsignia" class="chip-marca">--</span>
+                            </div>
+
+                            <form id="formularioPerfilNombre" class="margen-arriba-3">
+                                <label for="campoPerfilNombre" class="etiqueta-campo">Nombre visible</label>
+                                <div class="caja-flex separacion-2">
+                                    <input type="text" class="campo-texto" id="campoPerfilNombre" required maxlength="100">
+                                    <button type="submit" class="boton boton-primario">Guardar</button>
+                                </div>
+                            </form>
+
+                            <form id="formularioPerfilClave" class="borde-arriba relleno-arriba-3 margen-arriba-3">
+                                <span class="etiqueta-campo">Cambiar contraseña</span>
+                                <input type="password" class="campo-texto margen-abajo-2" id="campoClaveActual" required placeholder="Contraseña actual">
+                                <div class="grilla-2-botones margen-abajo-2">
+                                    <input type="password" class="campo-texto" id="campoClaveNueva" required minlength="4" placeholder="Nueva contraseña">
+                                    <input type="password" class="campo-texto" id="campoClaveConfirmar" required minlength="4" placeholder="Repetir contraseña">
+                                </div>
+                                <button type="submit" class="boton boton-primario boton-chico">Actualizar contraseña</button>
+                            </form>
+
+                            <div class="borde-arriba relleno-arriba-3 margen-arriba-3 ocultar-en-apk">
+                                <span class="etiqueta-campo">Instalar en el celular</span>
+                                <div class="grilla-2-botones">
+                                    <button type="button" class="boton boton-sutil boton-instalar-pwa" style="display:none;">
+                                        <i class="icono ico-mas-circulo"></i><span>Acceso directo</span>
+                                    </button>
+                                    <a href="/ControlAula.apk" download="ControlAula.apk" class="boton boton-sutil">
+                                        <i class="icono ico-telefono"></i><span>Descargar App Android</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+
+        <!-- ===============================================================
+             3. BARRA INFERIOR MOVIL (< 860px - MAXIMO 5 PESTAÑAS COMODAS)
+             =============================================================== -->
+        <nav class="barra-inferior-movil" aria-label="Navegación móvil">
+            <button type="button" class="tab-movil solo-admin" data-ir-vista="vista-espacios" style="display:none;">
+                <i class="icono ico-edificio"></i>
+                <span>Espacios</span>
+            </button>
+            <button type="button" class="tab-movil activo" data-ir-vista="vista-aula">
+                <i class="icono ico-casa"></i>
+                <span>Aula</span>
+            </button>
+            <button type="button" class="tab-movil solo-aula" data-ir-vista="vista-gestos" style="display:none;">
+                <i class="icono ico-telefono"></i>
+                <span>Gestos</span>
+            </button>
+            <button type="button" class="tab-movil solo-aula" data-ir-vista="vista-ajustes" style="display:none;">
+                <i class="icono ico-engranaje"></i>
+                <span>Ajustes</span>
+            </button>
+
+            <button type="button" class="tab-movil solo-admin" data-ir-vista="vista-infrarrojo" style="display:none;">
+                <i class="icono ico-remoto"></i>
+                <span>Controles</span>
+            </button>
+            <button type="button" class="tab-movil solo-admin" data-ir-vista="vista-horarios" style="display:none;">
+                <i class="icono ico-reloj"></i>
+                <span>Horarios</span>
+            </button>
+            <button type="button" class="tab-movil solo-admin" data-ir-vista="vista-sistema" style="display:none;">
+                <i class="icono ico-registro"></i>
+                <span>Más</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- ===================================================================
+         4. MODALES LIMPIOS PARA CREACION, EDICION Y APAGADO SELECTIVO
+         =================================================================== -->
+
+    <!-- Modal A: Alta / Edicion / Suspension / Eliminacion de Espacio -->
+    <div id="modalEspacio" class="modal-fondo" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-caja">
+            <div class="modal-encabezado">
+                <h3 id="tituloFormularioAula">Agregar espacio</h3>
+                <button type="button" class="boton-cerrar" data-cerrar-modal="modalEspacio" aria-label="Cerrar"></button>
+            </div>
+            <form id="formularioAula" class="modal-cuerpo">
+                <input type="hidden" id="campoAulaId" value="0">
+                <div class="campo-bloque">
+                    <label for="aulaNombre" class="etiqueta-campo">Nombre del salón (también sirve como usuario)</label>
+                    <input type="text" class="campo-texto" id="aulaNombre" placeholder="Ej. Aula 102, Laboratorio 2" required>
                 </div>
-            </section>
+                <div class="grilla-2-botones">
+                    <div class="campo-bloque">
+                        <label for="aulaTipo" class="etiqueta-campo">Categoría</label>
+                        <select id="aulaTipo" class="campo-selector" required></select>
+                    </div>
+                    <div class="campo-bloque">
+                        <label for="aulaClave" id="etiquetaAulaClave" class="etiqueta-campo">Contraseña</label>
+                        <input type="password" class="campo-texto" id="aulaClave" placeholder="Vacío usa aula123">
+                    </div>
+                </div>
+                <div class="grilla-2-botones">
+                    <div class="campo-bloque">
+                        <label for="aulaPerfilAire" class="etiqueta-campo">Marca de aire</label>
+                        <select id="aulaPerfilAire" class="campo-selector"></select>
+                    </div>
+                    <div class="campo-bloque">
+                        <label for="aulaPerfilProy" class="etiqueta-campo">Marca de proyector</label>
+                        <select id="aulaPerfilProy" class="campo-selector"></select>
+                    </div>
+                </div>
+
+                <!-- Acciones secundarias solo al editar un espacio existente -->
+                <div id="accionesSecundariasEspacio" class="acciones-secundarias-modal" style="display:none;">
+                    <button type="button" id="botonToggleEspacioModal" class="boton boton-sutil boton-chico">Suspender salón</button>
+                    <button type="button" id="botonEliminarEspacioModal" class="boton boton-sutil boton-chico texto-peligro">Eliminar salón</button>
+                </div>
+
+                <div class="modal-acciones">
+                    <button type="button" class="boton boton-sutil" data-cerrar-modal="modalEspacio">Cancelar</button>
+                    <button type="submit" class="boton boton-primario" id="textoBotonGuardarAula">Guardar</button>
+                </div>
+            </form>
         </div>
     </div>
 
-    <!-- =======================================================================
-         5. VENTANA MODAL: CENTRO DE CONFIGURACION Y PERFIL (AMBOS ROLES)
-         ======================================================================= -->
-    <div id="ventanaConfigApariencia" class="ventana-fondo" role="dialog" aria-modal="true" aria-labelledby="tituloVentanaApariencia">
-        <div class="ventana-panel tarjeta sombra">
-            <div class="ventana-cabecera">
-                <h3 id="tituloVentanaApariencia" class="titulo-6 peso-negrita margen-abajo-0">
-                    <i class="icono ico-controles texto-primario"></i>
-                    <span>Centro de Configuración</span>
-                </h3>
-                <button type="button" id="botonCerrarConfig" class="boton-cerrar ventana-cerrar" aria-label="Cerrar"></button>
+    <!-- Modal A2: Apagado selectivo por servicio -->
+    <div id="modalApagadoSelectivo" class="modal-fondo" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-caja">
+            <div class="modal-encabezado">
+                <h3>Apagar en toda la escuela</h3>
+                <button type="button" class="boton-cerrar" data-cerrar-modal="modalApagadoSelectivo" aria-label="Cerrar"></button>
             </div>
-
-            <!-- Pestanas de navegacion interna de la ventana modal -->
-            <div class="ventana-pestanas" role="tablist">
-                <button type="button" class="ventana-boton-pestana activo" data-config-pestana="config-pestana-apariencia">
-                    <i class="icono ico-paleta margen-der-1"></i>
-                    <span>Apariencia y Accesibilidad</span>
-                </button>
-                <button type="button" class="ventana-boton-pestana" data-config-pestana="config-pestana-perfil">
-                    <i class="icono ico-persona-config margen-der-1"></i>
-                    <span>Mi Perfil y Seguridad</span>
-                </button>
-            </div>
-
-            <div class="ventana-cuerpo">
-                <!-- PESTANA 1: APARIENCIA Y ACCESIBILIDAD -->
-                <div id="config-pestana-apariencia" class="panel-pestana-config activo">
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Tema de Fondo</span>
-                        </div>
-                        <div class="grilla-opciones-preferencia columnas-3">
-                            <button type="button" class="boton-preferencia" data-pref-tema="claro">
-                                <i class="icono ico-sol"></i>
-                                <span>Claro</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-tema="oscuro">
-                                <i class="icono ico-luna"></i>
-                                <span>Oscuro</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-tema="auto">
-                                <i class="icono ico-contraste"></i>
-                                <span>Automático</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Color Primario</span>
-                        </div>
-                        <div class="grilla-opciones-preferencia columnas-3">
-                            <button type="button" class="boton-preferencia" data-pref-acento="azul">
-                                <span class="color-circulo" style="background:#0d6efd;"></span>
-                                <span>Azul</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-acento="esmeralda">
-                                <span class="color-circulo" style="background:#198754;"></span>
-                                <span>Verde</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-acento="cian">
-                                <span class="color-circulo" style="background:#0dcaf0;"></span>
-                                <span>Celeste</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-acento="violeta">
-                                <span class="color-circulo" style="background:#6610f2;"></span>
-                                <span>Índigo</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-acento="coral">
-                                <span class="color-circulo" style="background:#dc3545;"></span>
-                                <span>Rojo</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-acento="dorado">
-                                <span class="color-circulo" style="background:#6c757d;"></span>
-                                <span>Gris Neutro</span>
-                            </button>
-                        </div>
-                        <div class="fila-color-personalizado">
-                            <span>Selector de Color Personalizado:</span>
-                            <div class="caja-flex alinear-centro separacion-2">
-                                <input type="color" id="campoColorPersonalizado" class="campo-texto campo-color selector-color" value="#0d6efd" title="Elegir color personalizado">
-                                <button type="button" id="botonAplicarColorPersonalizado" class="boton boton-borde-secundario boton-chico">Aplicar color</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Tipografía del Panel</span>
-                        </div>
-                        <div class="grilla-opciones-preferencia columnas-3">
-                            <button type="button" class="boton-preferencia" data-pref-fuente="sans">
-                                <span>Moderna</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-fuente="serif">
-                                <span>Clásica</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-fuente="mono">
-                                <span>Monoespaciada</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Unidad de Temperatura</span>
-                        </div>
-                        <div class="grilla-opciones-preferencia">
-                            <button type="button" class="boton-preferencia" data-pref-unidad-temp="C">
-                                <i class="icono ico-termometro"></i>
-                                <span>Grados Celsius (°C)</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-unidad-temp="F">
-                                <i class="icono ico-termometro-sol"></i>
-                                <span>Grados Fahrenheit (°F)</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Escala de Texto y Botones</span>
-                            <strong id="etiquetaEscalaPorcentaje" class="texto-primario">100%</strong>
-                        </div>
-                        <div class="envoltura-deslizador-escala">
-                            <span>85%</span>
-                            <input type="range" id="deslizadorEscalaTexto" class="barra-rango deslizador-rango" min="85" max="130" step="5" value="100">
-                            <span>130%</span>
-                        </div>
-                    </div>
-
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Densidad de las Tarjetas</span>
-                        </div>
-                        <div class="grilla-opciones-preferencia">
-                            <button type="button" class="boton-preferencia" data-pref-densidad="comoda">
-                                <span>Cómoda (Expandida)</span>
-                            </button>
-                            <button type="button" class="boton-preferencia" data-pref-densidad="compacta">
-                                <span>Compacta</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grupo-preferencia margen-abajo-0">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Accesibilidad Visual</span>
-                        </div>
-                        <label class="fila-interruptor" for="casillaAltoContraste">
-                            <div>
-                                <strong>Modo Alto Contraste</strong>
-                                <small>Bordes y textos más definidos para ver mejor con el reflejo del proyector</small>
-                            </div>
-                            <input type="checkbox" id="casillaAltoContraste" class="casilla-marca casilla-interruptor">
-                        </label>
-                        <label class="fila-interruptor" for="casillaReducirAnim">
-                            <div>
-                                <strong>Reducir Animaciones</strong>
-                                <small>Desactiva efectos de transición y pulsos visuales</small>
-                            </div>
-                            <input type="checkbox" id="casillaReducirAnim" class="casilla-marca casilla-interruptor">
-                        </label>
-                    </div>
+            <div class="modal-cuerpo">
+                <p class="texto-secundario texto-chico margen-abajo-3">Elegí qué querés apagar en todos los salones activos:</p>
+                <div class="lista-acciones-apagado">
+                    <button type="button" class="boton boton-sutil ancho-100 boton-apagar-servicio" data-servicio="luces">Apagar solo las luces</button>
+                    <button type="button" class="boton boton-sutil ancho-100 boton-apagar-servicio" data-servicio="aire">Apagar solo los aires acondicionados</button>
+                    <button type="button" class="boton boton-sutil ancho-100 boton-apagar-servicio" data-servicio="proyector">Apagar solo los proyectores</button>
                 </div>
-
-                <!-- PESTANA 2: MI PERFIL Y SEGURIDAD -->
-                <div id="config-pestana-perfil" class="panel-pestana-config">
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Datos de la Cuenta Actual</span>
-                        </div>
-                        <div class="fila-interruptor">
-                            <div>
-                                <strong>Usuario: <span id="perfilUsuarioTxt">--</span></strong>
-                                <small>Rol asignado: <span id="perfilRolTxt">--</span></small>
-                            </div>
-                            <span id="perfilRolInsignia" class="etiqueta-rol insignia insignia-primaria">--</span>
-                        </div>
-                    </div>
-
-                    <!-- Formulario 1: editar nombre visible -->
-                    <div class="grupo-preferencia">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Editar mi Nombre Visible</span>
-                        </div>
-                        <div id="avisoPerfilNombre"></div>
-                        <form id="formularioPerfilNombre">
-                            <div class="campo-grupo">
-                                <label for="campoPerfilNombre" class="etiqueta-campo">Nombre Completo (visible en el sistema)</label>
-                                <input type="text" class="campo-texto" id="campoPerfilNombre" value="" required maxlength="100">
-                            </div>
-                            <button type="submit" class="boton boton-primario boton-chico margen-arriba-2">
-                                <i class="icono ico-tilde"></i>
-                                <span>Guardar Nombre</span>
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- Formulario 2: cambiar contrasena -->
-                    <div class="grupo-preferencia margen-abajo-0 borde-arriba relleno-arriba-3">
-                        <div class="titulo-grupo-preferencia">
-                            <span>Cambiar mi Contraseña</span>
-                        </div>
-                        <div id="avisoPerfilClave"></div>
-                        <form id="formularioPerfilClave">
-                            <div class="campo-grupo">
-                                <label for="campoClaveActual" class="etiqueta-campo">Contraseña Actual</label>
-                                <input type="password" class="campo-texto" id="campoClaveActual" required autocomplete="current-password" placeholder="Ingrese su contraseña actual">
-                            </div>
-                            <div class="grilla-opciones-preferencia margen-arriba-2">
-                                <div class="campo-grupo">
-                                    <label for="campoClaveNueva" class="etiqueta-campo">Nueva Contraseña</label>
-                                    <input type="password" class="campo-texto" id="campoClaveNueva" required minlength="4" autocomplete="new-password" placeholder="Mínimo 4 caracteres">
-                                </div>
-                                <div class="campo-grupo">
-                                    <label for="campoClaveConfirmar" class="etiqueta-campo">Confirmar Nueva Contraseña</label>
-                                    <input type="password" class="campo-texto" id="campoClaveConfirmar" required minlength="4" autocomplete="new-password" placeholder="Repita la contraseña">
-                                </div>
-                            </div>
-                            <button type="submit" class="boton boton-primario boton-chico margen-arriba-2">
-                                <i class="icono ico-llave"></i>
-                                <span>Actualizar Contraseña</span>
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <div class="ventana-pie">
-                <button type="button" id="botonRestablecerApariencia" class="boton boton-borde-secundario boton-chico">
-                    <span>Restablecer valores por defecto</span>
-                </button>
-                <button type="button" id="botonCerrarConfigPie" class="boton boton-primario boton-chico">
-                    <span>Listo</span>
-                </button>
             </div>
         </div>
     </div>
 
-    <!-- Logica principal del panel (se inyecta comprimida desde el ESP32) -->
+    <!-- Modal B: Categorias de Espacio -->
+    <div id="modalTipos" class="modal-fondo" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-caja">
+            <div class="modal-encabezado">
+                <h3>Categorías de Espacio</h3>
+                <button type="button" class="boton-cerrar" data-cerrar-modal="modalTipos" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-cuerpo">
+                <div id="listaTiposEspacio" class="chips-categorias margen-abajo-3"></div>
+                <form id="formularioTipoEspacio" class="borde-arriba relleno-arriba-3">
+                    <label for="nuevoTipoNombre" class="etiqueta-campo">Nueva categoría</label>
+                    <div class="caja-flex separacion-2">
+                        <input type="text" class="campo-texto" id="nuevoTipoNombre" placeholder="Ej. Biblioteca, SUM..." required maxlength="60">
+                        <select id="nuevoTipoIcono" class="campo-selector" style="max-width:140px;">
+                            <option value="ico-puerta">Aula</option>
+                            <option value="ico-procesador">Laboratorio</option>
+                            <option value="ico-herramientas">Taller</option>
+                            <option value="ico-personas">SUM</option>
+                            <option value="ico-libro">Biblioteca</option>
+                            <option value="ico-edificio">Sector</option>
+                        </select>
+                        <button type="submit" class="boton boton-primario">Agregar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal C: Agregar o copiar control remoto de una nueva marca -->
+    <div id="modalPerfilIr" class="modal-fondo" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-caja modal-ancho">
+            <div class="modal-encabezado">
+                <h3 id="tituloModalPerfilIr">Agregar marca de equipo</h3>
+                <button type="button" class="boton-cerrar" data-cerrar-modal="modalPerfilIr" aria-label="Cerrar"></button>
+            </div>
+            <form id="formularioPerfilIr" class="modal-cuerpo">
+                <input type="hidden" id="irPerfilId" value="0">
+
+                <div class="campo-bloque">
+                    <span class="etiqueta-campo">Tipo de equipo</span>
+                    <input type="hidden" id="irCategoria" value="aire">
+                    <div class="selector-tipo-equipo" role="radiogroup" aria-label="Tipo de equipo">
+                        <button type="button" class="opcion-tipo-equipo activo" data-cat-ir="aire" aria-pressed="true">
+                            <span class="opcion-tipo-icono"><i class="icono ico-viento"></i></span>
+                            <span class="opcion-tipo-txt">
+                                <strong>Aire acondicionado</strong>
+                                <small>Encender y apagar</small>
+                            </span>
+                        </button>
+                        <button type="button" class="opcion-tipo-equipo" data-cat-ir="proyector" aria-pressed="false">
+                            <span class="opcion-tipo-icono"><i class="icono ico-proyector"></i></span>
+                            <span class="opcion-tipo-txt">
+                                <strong>Proyector / TV</strong>
+                                <small>Encendido, cable y volumen</small>
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="campo-bloque">
+                    <label for="irNombre" class="etiqueta-campo">Marca y modelo</label>
+                    <input type="text" id="irNombre" class="campo-texto" placeholder="Ej. LG Inverter, Philips, BenQ" required maxlength="50">
+                </div>
+
+                <div id="bannerEscuchaIr" class="banner-escucha-ir" style="display:none;">
+                    <span class="punto-grabando"></span>
+                    <span id="textoBannerEscuchaIr">Apuntá el control remoto a la caja del aula y presioná el botón ahora...</span>
+                    <button type="button" id="botonCancelarEscuchaIr" class="boton boton-sutil boton-chico">Cancelar</button>
+                </div>
+
+                <div class="tabla-comandos-ir" id="contenedorCamposHexIr">
+                    <div class="fila-comando-ir">
+                        <label for="irHexPrender">Encender</label>
+                        <input type="text" id="irHexPrender" class="campo-texto campo-chico codigo-mono" placeholder="Tocar Copiar botón o escribir código">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexPrender">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexPrender">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir">
+                        <label for="irHexApagar">Apagar</label>
+                        <input type="text" id="irHexApagar" class="campo-texto campo-chico codigo-mono" placeholder="Tocar Copiar botón o escribir código">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexApagar">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexApagar">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir fila-solo-proy" style="display:none;">
+                        <label for="irHexExtra1">HDMI 1</label>
+                        <input type="text" id="irHexExtra1" class="campo-texto campo-chico codigo-mono" placeholder="0x...">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexExtra1">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexExtra1">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir fila-solo-proy" style="display:none;">
+                        <label for="irHexExtra2">HDMI 2</label>
+                        <input type="text" id="irHexExtra2" class="campo-texto campo-chico codigo-mono" placeholder="0x...">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexExtra2">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexExtra2">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir fila-solo-proy" style="display:none;">
+                        <label for="irHexExtra3">VGA</label>
+                        <input type="text" id="irHexExtra3" class="campo-texto campo-chico codigo-mono" placeholder="0x...">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexExtra3">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexExtra3">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir fila-solo-proy" style="display:none;">
+                        <label for="irHexExtra4">Congelar imagen</label>
+                        <input type="text" id="irHexExtra4" class="campo-texto campo-chico codigo-mono" placeholder="0x...">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexExtra4">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexExtra4">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir fila-solo-proy" style="display:none;">
+                        <label for="irHexExtra5">Pantalla negra</label>
+                        <input type="text" id="irHexExtra5" class="campo-texto campo-chico codigo-mono" placeholder="0x...">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexExtra5">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexExtra5">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir fila-solo-proy" style="display:none;">
+                        <label for="irHexVolMas">Subir volumen</label>
+                        <input type="text" id="irHexVolMas" class="campo-texto campo-chico codigo-mono" placeholder="0x...">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexVolMas">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexVolMas">Probar</button>
+                    </div>
+                    <div class="fila-comando-ir fila-solo-proy" style="display:none;">
+                        <label for="irHexVolMenos">Bajar volumen</label>
+                        <input type="text" id="irHexVolMenos" class="campo-texto campo-chico codigo-mono" placeholder="0x...">
+                        <button type="button" class="boton boton-sutil boton-chico btn-capturar-ir" data-campo="irHexVolMenos">Copiar botón</button>
+                        <button type="button" class="boton boton-sutil boton-chico btn-probar-ir" data-campo="irHexVolMenos">Probar</button>
+                    </div>
+                </div>
+
+                <!-- Opciones tecnicas plegadas por defecto para no abrumar a usuarios no tecnicos -->
+                <details class="detalles-avanzados-ir">
+                    <summary>Opciones técnicas avanzadas (opcional)</summary>
+                    <div class="fila-opciones-ir margen-arriba-2">
+                        <div class="campo-inline">
+                            <label for="irProtocolo">Señal:</label>
+                            <select id="irProtocolo" class="campo-selector selector-chico">
+                                <option value="NEC">NEC</option>
+                                <option value="EPSON_NEC">EPSON</option>
+                                <option value="COOLIX">COOLIX</option>
+                                <option value="SAMSUNG">SAMSUNG</option>
+                                <option value="LG">LG</option>
+                                <option value="SONY">SONY</option>
+                                <option value="PANASONIC">PANASONIC</option>
+                                <option value="MIDEA">MIDEA</option>
+                                <option value="JVC">JVC</option>
+                                <option value="SHARP">SHARP</option>
+                                <option value="RC5">RC5</option>
+                                <option value="RC6">RC6</option>
+                            </select>
+                        </div>
+                        <div class="campo-inline">
+                            <label for="irBits">Bits:</label>
+                            <input type="number" id="irBits" class="campo-texto campo-chico" style="width:70px;" min="8" max="64" value="32">
+                        </div>
+                        <div class="campo-inline fila-solo-proy" style="display:none;">
+                            <label for="irHexPreambulo">Preámbulo:</label>
+                            <input type="text" id="irHexPreambulo" class="campo-texto campo-chico codigo-mono" style="width:115px;" placeholder="Opcional">
+                        </div>
+                        <label id="opcionDoblePulso" class="casilla-en-linea" style="display:none;">
+                            <input type="checkbox" id="irDoblePulso" class="casilla-marca" checked>
+                            <span>Confirmar apagado (2 pulsos)</span>
+                        </label>
+                        <input type="checkbox" id="irNativoCoolix" style="display:none;">
+                    </div>
+                </details>
+
+                <div class="modal-acciones">
+                    <button type="button" class="boton boton-sutil" data-cerrar-modal="modalPerfilIr">Cancelar</button>
+                    <button type="submit" class="boton boton-primario">Guardar marca</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal D: Nueva Regla Horaria -->
+    <div id="modalHorario" class="modal-fondo" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-caja">
+            <div class="modal-encabezado">
+                <h3>Programar horario de apagado</h3>
+                <button type="button" class="boton-cerrar" data-cerrar-modal="modalHorario" aria-label="Cerrar"></button>
+            </div>
+            <form id="formularioHorario" class="modal-cuerpo">
+                <div class="campo-bloque">
+                    <label for="horarioNombre" class="etiqueta-campo">Nombre</label>
+                    <input type="text" class="campo-texto" id="horarioNombre" placeholder="Ej. Fin Turno Tarde" required maxlength="100">
+                </div>
+                <div class="grilla-2-botones">
+                    <div class="campo-bloque">
+                        <label for="horarioHora" class="etiqueta-campo">Hora</label>
+                        <input type="time" class="campo-texto" id="horarioHora" value="18:30" required>
+                    </div>
+                    <div class="campo-bloque">
+                        <label for="horarioDias" class="etiqueta-campo">Días</label>
+                        <select id="horarioDias" class="campo-selector">
+                            <option value="1,2,3,4,5" selected>Lunes a Viernes</option>
+                            <option value="1,2,3,4,5,6">Lunes a Sábado</option>
+                            <option value="1,2,3,4,5,6,7">Todos los días</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="campo-bloque">
+                    <label for="horarioAccion" class="etiqueta-campo">Qué apagar</label>
+                    <select id="horarioAccion" class="campo-selector">
+                        <option value="todo" selected>Todo (Luces, Aire y Proyector)</option>
+                        <option value="luces">Solo luces</option>
+                        <option value="aire">Solo aires acondicionados</option>
+                        <option value="proyector">Solo proyectores</option>
+                    </select>
+                </div>
+                <div class="modal-acciones">
+                    <button type="button" class="boton boton-sutil" data-cerrar-modal="modalHorario">Cancelar</button>
+                    <button type="submit" class="boton boton-primario">Guardar horario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal E: Nuevo / Editar Administrador -->
+    <div id="modalAdmin" class="modal-fondo" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-caja">
+            <div class="modal-encabezado">
+                <h3 id="tituloFormularioUsuario">Agregar administrador</h3>
+                <button type="button" class="boton-cerrar" data-cerrar-modal="modalAdmin" aria-label="Cerrar"></button>
+            </div>
+            <form id="formularioUsuario" class="modal-cuerpo">
+                <input type="hidden" id="usrId" value="0">
+                <input type="hidden" id="usrRol" value="admin">
+                <div class="campo-bloque">
+                    <label for="usrUsuario" class="etiqueta-campo">Usuario</label>
+                    <input type="text" class="campo-texto" id="usrUsuario" placeholder="Ej. regencia, direccion" required pattern="[a-zA-Z0-9_.\-]{3,50}">
+                </div>
+                <div class="campo-bloque">
+                    <label for="usrNombre" class="etiqueta-campo">Nombre y cargo</label>
+                    <input type="text" class="campo-texto" id="usrNombre" placeholder="Ej. Dirección Turno Mañana" required>
+                </div>
+                <div class="campo-bloque">
+                    <label for="usrClave" id="etiquetaUsrClave" class="etiqueta-campo">Contraseña</label>
+                    <input type="password" class="campo-texto" id="usrClave" placeholder="Mínimo 4 caracteres">
+                </div>
+                <div class="modal-acciones">
+                    <button type="button" class="boton boton-sutil" data-cerrar-modal="modalAdmin">Cancelar</button>
+                    <button type="submit" class="boton boton-primario" id="textoBotonGuardarUsuario">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal F: Confirmacion personalizada (reemplaza confirm() nativo del navegador) -->
+    <div id="modalConfirmacion" class="modal-fondo modal-confirmacion-fondo" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="modal-caja modal-confirmacion-caja">
+            <div class="modal-cuerpo confirmacion-cuerpo">
+                <div id="confirmacionIcono" class="confirmacion-icono">
+                    <i class="icono ico-encendido"></i>
+                </div>
+                <h3 id="confirmacionTitulo" class="confirmacion-titulo">Confirmar acción</h3>
+                <p id="confirmacionMensaje" class="confirmacion-mensaje">¿Estás seguro de continuar?</p>
+                <div class="confirmacion-acciones">
+                    <button type="button" id="botonConfirmarCancelar" class="boton boton-sutil">Cancelar</button>
+                    <button type="button" id="botonConfirmarAceptar" class="boton boton-primario">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="contenedorAvisos" class="contenedor-avisos" aria-live="polite"></div>
+
     <script src="assets/js/panel.js"></script>
 </body>
 </html>

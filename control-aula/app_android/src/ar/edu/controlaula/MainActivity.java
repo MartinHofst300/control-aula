@@ -24,6 +24,10 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -61,6 +65,10 @@ public class MainActivity extends Activity implements SensorEventListener {
     private boolean acelerometroActivo = false;
     private long ultimoEnvioSensorMs = 0;
 
+    // Gestor de red para forzar enrutamiento por Wi-Fi local aun con 4G encendido
+    private ConnectivityManager gestorConectividad;
+    private ConnectivityManager.NetworkCallback callbackWifi;
+
     /**
      * Se ejecuta al abrir la aplicacion: inicializa el acelerometro fisico,
      * configura el WebView, habilita cookies, puente JavaScript nativo y carga
@@ -75,6 +83,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (gestorSensores != null) {
             sensorAcelerometro = gestorSensores.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         }
+
+        // Enlazar la aplicacion directamente al transporte Wi-Fi para evitar que
+        // Android desvie 192.168.4.1 hacia datos moviles 4G cuando el aula no tiene Internet
+        vincularTraficoAWifiLocal();
 
         // Recuperar la ultima direccion del ESP32 guardada por el usuario
         SharedPreferences preferencias = getSharedPreferences(NOMBRE_PREFERENCIAS, MODE_PRIVATE);
@@ -232,6 +244,47 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     /**
+     * Fuerza a Android a enviar todas las peticiones HTTP del WebView por la
+     * interfaz Wi-Fi activa aunque la red ControlAula no tenga salida a Internet.
+     */
+    private void vincularTraficoAWifiLocal() {
+        try {
+            gestorConectividad = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (gestorConectividad == null) return;
+
+            for (Network red : gestorConectividad.getAllNetworks()) {
+                NetworkCapabilities cap = gestorConectividad.getNetworkCapabilities(red);
+                if (cap != null && cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    gestorConectividad.bindProcessToNetwork(red);
+                    break;
+                }
+            }
+
+            NetworkRequest solicitudWifi = new NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .build();
+
+            callbackWifi = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network red) {
+                    if (gestorConectividad != null) {
+                        gestorConectividad.bindProcessToNetwork(red);
+                    }
+                }
+
+                @Override
+                public void onLost(Network red) {
+                    if (gestorConectividad != null) {
+                        gestorConectividad.bindProcessToNetwork(null);
+                    }
+                }
+            };
+            gestorConectividad.registerNetworkCallback(solicitudWifi, callbackWifi);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
      * Dibuja una pagina local informativa cuando el telefono todavia no esta
      * conectado al Wi-Fi del ESP32, permitiendo reintentar o cambiar la IP.
      */
@@ -240,20 +293,20 @@ public class MainActivity extends Activity implements SensorEventListener {
         String html = "<!DOCTYPE html><html lang='es'><head><meta charset='UTF-8'>"
             + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<style>"
-            + "body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#181b1f;color:#eef2f6;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;box-sizing:border-box;}"
-            + ".tarjeta{background:#212529;border:1px solid #373b3e;border-radius:14px;padding:24px;max-width:380px;width:100%;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.45);}"
-            + "h1{font-size:20px;margin:0 0 8px;color:#fff;}p{font-size:14px;color:#adb5bd;line-height:1.45;margin:0 0 16px;}"
-            + ".caja-datos{background:#2b3035;border-radius:10px;padding:12px;text-align:left;font-size:13px;margin-bottom:16px;border:1px solid #3c4248;}"
-            + ".caja-datos b{color:#6ea8fe;}input{width:100%;padding:10px;border-radius:8px;border:1px solid #495057;background:#181b1f;color:#fff;font-size:14px;box-sizing:border-box;margin-bottom:10px;}"
-            + "button{width:100%;padding:12px;border:0;border-radius:8px;background:#0d6efd;color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:8px;}"
-            + "button.secundario{background:#343a40;font-weight:600;font-size:13px;}"
+            + "body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0b0f17;color:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;box-sizing:border-box;}"
+            + ".tarjeta{background:#131c2b;border:1px solid #233044;border-radius:18px;padding:26px 22px;max-width:380px;width:100%;box-shadow:0 16px 40px rgba(0,0,0,.5);}"
+            + "h1{font-size:19px;margin:0 0 6px;color:#fff;letter-spacing:-0.02em;}p{font-size:13.5px;color:#94a3b8;line-height:1.45;margin:0 0 16px;}"
+            + ".caja-datos{background:#0f1724;border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:16px;border:1px solid #233044;line-height:1.6;}"
+            + ".caja-datos b{color:#60a5fa;}input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #334155;background:#0b0f17;color:#fff;font-size:14px;box-sizing:border-box;margin-bottom:10px;outline:none;}"
+            + "button{width:100%;padding:11px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-size:14.5px;font-weight:600;cursor:pointer;margin-bottom:8px;}"
+            + "button.secundario{background:#1a2536;border:1px solid #233044;color:#cbd5e1;font-size:13px;}"
             + "</style></head><body><div class='tarjeta'>"
-            + "<h1>Sin conexión al ESP32</h1>"
-            + "<p>Conectá tu celular al Wi-Fi del módulo para operar el aula en modo local.</p>"
-            + "<div class='caja-datos'>Red Wi-Fi: <b>ControlAula</b><br>Clave: <b>12345678</b><br>Dirección: <b>" + urlSegura + "</b></div>"
+            + "<h1>Conectate al módulo del aula</h1>"
+            + "<p>Seleccioná la red Wi-Fi local del equipo para abrir el panel de control.</p>"
+            + "<div class='caja-datos'>Red Wi-Fi: <b>ControlAula</b><br>Contraseña: <b>12345678</b><br>Dirección: <b>" + urlSegura + "</b></div>"
             + "<button onclick='AndroidApp.reintentar()'>Reintentar conexión</button>"
             + "<input id='campoIp' value='" + urlSegura + "' placeholder='http://192.168.4.1/'>"
-            + "<button class='secundario' onclick='AndroidApp.cambiarUrl(document.getElementById(\"campoIp\").value)'>Guardar dirección y conectar</button>"
+            + "<button class='secundario' onclick='AndroidApp.cambiarUrl(document.getElementById(\"campoIp\").value)'>Actualizar dirección</button>"
             + "</div></body></html>";
         visorWeb.loadDataWithBaseURL("about:blank", html, "text/html", "UTF-8", null);
     }
@@ -264,7 +317,10 @@ public class MainActivity extends Activity implements SensorEventListener {
     private class PuenteNativo {
         @JavascriptInterface
         public void reintentar() {
-            runOnUiThread(() -> visorWeb.loadUrl(urlBaseActual));
+            runOnUiThread(() -> {
+                vincularTraficoAWifiLocal();
+                visorWeb.loadUrl(urlBaseActual);
+            });
         }
 
         @JavascriptInterface
@@ -342,5 +398,16 @@ public class MainActivity extends Activity implements SensorEventListener {
             gestorSensores.unregisterListener(this);
         }
         CookieManager.getInstance().flush();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try {
+            if (gestorConectividad != null && callbackWifi != null) {
+                gestorConectividad.unregisterNetworkCallback(callbackWifi);
+            }
+        } catch (Exception ignored) {
+        }
     }
 }

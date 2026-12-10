@@ -35,6 +35,7 @@
 #include <IRremoteESP8266.h>
 #include <IRsend.h>
 #include <IRutils.h>
+#include <ir_Coolix.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
@@ -44,6 +45,7 @@
 WebServer servidorLocal(PUERTO_LOCAL_HTTP);
 DNSServer dnsPortal;
 IRsend emisorIR(PIN_EMISOR_IR);
+IRCoolixAC aireCoolix(PIN_EMISOR_IR);
 IRrecv receptorIR(PIN_RECEPTOR_IR, 1024, 15, true);
 decode_results resultadosIR;
 
@@ -86,18 +88,23 @@ int indiceRedActual = 0;
 bool mdnsIniciado = false;
 bool ntpIniciado = false;
 
-// Temporizador no bloqueante para el segundo pulso de apagado del proyector
-// Epson
+// Temporizador no bloqueante para el segundo pulso de confirmacion de apagado IR
 bool segundoPulsoEpsonPendiente = false;
 unsigned long momentoSegundoPulsoEpsonMs = 0;
+String segundoPulsoProto = "EPSON_NEC";
+uint64_t segundoPulsoCodigo = CODIGO_PROYECTOR_APAGAR_DEF;
+int segundoPulsoBits = 32;
+uint64_t segundoPulsoPreambulo = CODIGO_PROYECTOR_PREAMBULO_DEF;
 
-// Control de frecuencia para la verificacion de horarios automaticos
+// Control de frecuencia para horarios automaticos y vigilancia del Punto de Acceso
 unsigned long ultimaRevisionHorariosMs = 0;
+unsigned long ultimaVigilanciaApMs = 0;
 
 // -----------------------------------------------------------------------------
 // DECLARACIONES PREVIAS DE FUNCIONES
 // -----------------------------------------------------------------------------
 void configurarServidorWeb();
+void iniciarPuntoAccesoBlindado();
 void vigilarWifiCliente();
 void actualizarLedEstado();
 void verificarHorariosAutomaticos();
@@ -107,6 +114,8 @@ void verificarSegundoPulsoEpson();
 void emitirRafagaDiagnostico();
 void probarBucleIr();
 void aplicarHardwareLuces(int aulaId, int nuevoEstado);
+void enviarCodigoIrUniversal(const String &protocolo, uint64_t codigo, int bits,
+                             uint64_t preambulo = 0);
 void emitirIrDispositivo(int aulaId, const String &dispositivo,
                          const String &accion);
 int apagarTodoEnAulaLocal(int aulaId, const String &origen,
@@ -314,102 +323,238 @@ void aplicarHardwareLuces(int aulaId, int nuevoEstado) {
 
 // Envia una trama infrarroja NEC de 32 bits compatible con proyectores Epson
 void enviarTramaEpsonNec(uint32_t codigo) {
+  enviarCodigoIrUniversal("EPSON_NEC", codigo, 32,
+                          CODIGO_PROYECTOR_PREAMBULO_DEF);
+}
+
+// Emisor infrarrojo multimarca compatible con los protocolos de aula mas usados
+void enviarCodigoIrUniversal(const String &protocolo, uint64_t codigo, int bits,
+                             uint64_t preambulo) {
+  String proto = protocolo;
+  proto.trim();
+  proto.toUpperCase();
+  if (bits <= 0)
+    bits = 32;
+
   receptorIR.disableIRIn();
-  delay(10);
-  if ((codigo & 0xFFFF0000UL) == 0xC1AA0000UL) {
-    emisorIR.sendNEC(CODIGO_PROYECTOR_PREAMBULO_DEF, 32);
-    delay(28);
+  delay(8);
+
+  if (proto == "EPSON_NEC") {
+    uint64_t pre = (preambulo != 0) ? preambulo : CODIGO_PROYECTOR_PREAMBULO_DEF;
+    if ((codigo & 0xFFFF0000ULL) == 0xC1AA0000ULL || preambulo != 0) {
+      emisorIR.sendNEC(pre, 32);
+      delay(28);
+    }
+    emisorIR.sendNEC(codigo, bits);
+  } else if (proto == "COOLIX") {
+    emisorIR.sendCOOLIX(codigo, (bits > 0 ? bits : 24), 2);
+  } else if (proto == "SAMSUNG") {
+    emisorIR.sendSAMSUNG(codigo, bits, 1);
+  } else if (proto == "LG") {
+    emisorIR.sendLG(codigo, bits, 1);
+  } else if (proto == "SONY") {
+    emisorIR.sendSony(codigo, (bits > 0 ? bits : 20), 2);
+  } else if (proto == "PANASONIC") {
+    emisorIR.sendPanasonic64(codigo, (bits > 0 ? bits : 48));
+  } else if (proto == "MIDEA") {
+    emisorIR.sendMidea(codigo, (bits > 0 ? bits : 48), 1);
+  } else if (proto == "JVC") {
+    emisorIR.sendJVC(codigo, (bits > 0 ? bits : 16), 1);
+  } else if (proto == "SHARP") {
+    emisorIR.sendSharpRaw(codigo, (bits > 0 ? bits : 15), 1);
+  } else if (proto == "RC5") {
+    emisorIR.sendRC5(codigo, (bits > 0 ? bits : 12));
+  } else if (proto == "RC6") {
+    emisorIR.sendRC6(codigo, (bits > 0 ? bits : 20));
+  } else {
+    if (preambulo != 0) {
+      emisorIR.sendNEC(preambulo, 32);
+      delay(28);
+    }
+    emisorIR.sendNEC(codigo, bits);
   }
-  emisorIR.sendNEC(codigo, 32);
-  delay(15);
+
+  delay(12);
   receptorIR.enableIRIn();
 }
 
-// Emite la senal infrarroja correspondiente para el aire acondicionado o
-// proyector
+// Emite la senal infrarroja segun el perfil de marca asignado al aula
 void emitirIrDispositivo(int aulaId, const String &dispositivo,
                          const String &accion) {
-  // Solo se emite senal infrarroja fisica si el comando corresponde al aula de
-  // esta placa
   if (aulaId != ID_AULA_LOCAL)
     return;
+
+  int indiceAula = buscarIndiceAula(aulaId);
+  if (indiceAula < 0)
+    return;
+  RegistroAula &aula = bdAulas[indiceAula];
 
   String disp = aMinusculasRecortado(dispositivo);
   String acc = aMinusculasRecortado(accion);
 
   if (disp == "aire") {
-    uint32_t codigo =
-        (acc == "apagar") ? CODIGO_AIRE_APAGAR_DEF : CODIGO_AIRE_PRENDER_DEF;
-    Serial.printf("[IR GPIO %d] Aire BGH/Star COOLIX %s -> 0x%06lX\n",
-                  PIN_EMISOR_IR, acc.c_str(), (unsigned long)codigo);
-    receptorIR.disableIRIn();
-    delay(10);
-    emisorIR.sendCOOLIX(codigo, 24, 2);
-    delay(15);
-    receptorIR.enableIRIn();
+    int idxPerfil = buscarIndicePerfilIr(aula.perfilAireId);
+    RegistroPerfilIr perfilDefecto;
+    perfilDefecto.nombre = "BGH / Star";
+    perfilDefecto.protocolo = "COOLIX";
+    perfilDefecto.bits = 24;
+    perfilDefecto.nativoCoolix = true;
+    perfilDefecto.hexPrender = "0xB23F40";
+    perfilDefecto.hexApagar = "0xB27BE0";
+    RegistroPerfilIr &p =
+        (idxPerfil >= 0) ? bdPerfilesIr[idxPerfil] : perfilDefecto;
+
+    // Si es un equipo Coolix nativo (BGH / Star / Surrey / Midea), sintetiza
+    // temperatura real (17..30 C), modo y velocidad de ventilador
+    if (p.nativoCoolix && p.protocolo.equalsIgnoreCase("COOLIX")) {
+      if (acc == "apagar" || aula.aireEncendido == 0) {
+        uint64_t codOff = CODIGO_AIRE_APAGAR_DEF;
+        parsearCodigoHexIr(p.hexApagar, codOff);
+        Serial.printf("[IR GPIO %d] Aire %s OFF -> 0x%06llX\n", PIN_EMISOR_IR,
+                      p.nombre.c_str(), (unsigned long long)codOff);
+        enviarCodigoIrUniversal("COOLIX", codOff, 24);
+      } else {
+        aireCoolix.on();
+        String modo = aMinusculasRecortado(aula.aireModo);
+        uint8_t modoCoolix = kCoolixCool;
+        if (modo == "calor") modoCoolix = kCoolixHeat;
+        else if (modo == "ventilar" || modo == "ventilacion") modoCoolix = kCoolixFan;
+        else if (modo == "seco" || modo == "deshumidificar") modoCoolix = kCoolixDry;
+        else if (modo == "auto") modoCoolix = kCoolixAuto;
+        aireCoolix.setMode(modoCoolix);
+
+        if (modoCoolix != kCoolixFan) {
+          aireCoolix.setTemp(constrain(aula.aireTemp, 17, 30));
+        }
+
+        String fan = aMinusculasRecortado(aula.aireVentilador);
+        uint8_t fanCoolix = kCoolixFanAuto;
+        if (fan == "bajo" || fan == "min") fanCoolix = kCoolixFanMin;
+        else if (fan == "medio" || fan == "med") fanCoolix = kCoolixFanMed;
+        else if (fan == "alto" || fan == "max") fanCoolix = kCoolixFanMax;
+        aireCoolix.setFan(fanCoolix, false);
+
+        uint32_t trama = aireCoolix.getRaw();
+        Serial.printf("[IR GPIO %d] Aire %s (%dC, %s, %s) -> 0x%06lX\n",
+                      PIN_EMISOR_IR, p.nombre.c_str(), aula.aireTemp,
+                      aula.aireModo.c_str(), aula.aireVentilador.c_str(),
+                      (unsigned long)trama);
+        enviarCodigoIrUniversal("COOLIX", trama, 24);
+      }
+      return;
+    }
+
+    // Perfil personalizado de cualquier otra marca de aire acondicionado
+    String hexElegido = p.hexPrender;
+    if (acc == "apagar") hexElegido = p.hexApagar;
+    else if (acc == "temp_mas" && p.hexExtra1.length() > 0) hexElegido = p.hexExtra1;
+    else if (acc == "temp_menos" && p.hexExtra2.length() > 0) hexElegido = p.hexExtra2;
+    else if (acc == "modo" && p.hexExtra3.length() > 0) hexElegido = p.hexExtra3;
+    else if (acc == "fan" && p.hexExtra4.length() > 0) hexElegido = p.hexExtra4;
+    else if (acc == "swing" && p.hexExtra5.length() > 0) hexElegido = p.hexExtra5;
+
+    uint64_t codigo = 0;
+    uint64_t preambulo = 0;
+    parsearCodigoHexIr(p.hexPreambulo, preambulo);
+    if (parsearCodigoHexIr(hexElegido, codigo)) {
+      Serial.printf("[IR GPIO %d] Aire %s (%s) %s -> 0x%llX\n", PIN_EMISOR_IR,
+                    p.nombre.c_str(), p.protocolo.c_str(), acc.c_str(),
+                    (unsigned long long)codigo);
+      enviarCodigoIrUniversal(p.protocolo, codigo, p.bits, preambulo);
+    }
     return;
   }
 
   if (disp == "proyector") {
-    uint32_t codigo = 0;
-    uint32_t codigoAlternativo = 0;
+    int idxPerfil = buscarIndicePerfilIr(aula.perfilProyId);
+    RegistroPerfilIr perfilDefecto;
+    perfilDefecto.id = 2;
+    perfilDefecto.nombre = "Epson PowerLite";
+    perfilDefecto.protocolo = "EPSON_NEC";
+    perfilDefecto.bits = 32;
+    perfilDefecto.doblePulsoApagar = true;
+    perfilDefecto.hexPreambulo = "0x81C00FF0";
+    perfilDefecto.hexPrender = "0xC1AA09F6";
+    perfilDefecto.hexApagar = "0xC1AA09F6";
+    perfilDefecto.hexExtra1 = "0xC1AA9B64";
+    perfilDefecto.hexExtra2 = "0xC1AA0CF3";
+    perfilDefecto.hexExtra3 = "0xC1AAA659";
+    perfilDefecto.hexExtra4 = "0xC1AA49B6";
+    perfilDefecto.hexExtra5 = "0xC1AAC936";
+    perfilDefecto.hexVolMas = "0xC1AA19E6";
+    perfilDefecto.hexVolMenos = "0xC1AA9966";
+    RegistroPerfilIr &p =
+        (idxPerfil >= 0) ? bdPerfilesIr[idxPerfil] : perfilDefecto;
+
+    String hexElegido = "";
+    uint32_t codigoAltEpson = 0;
     bool esApagar = false;
 
     if (acc == "prender" || acc == "encender") {
-      codigo = CODIGO_PROYECTOR_PRENDER_DEF;
+      hexElegido = p.hexPrender;
     } else if (acc == "apagar") {
-      codigo = CODIGO_PROYECTOR_APAGAR_DEF;
+      hexElegido = (p.hexApagar.length() > 0) ? p.hexApagar : p.hexPrender;
       esApagar = true;
     } else if (acc == "hdmi1") {
-      codigo = CODIGO_PROYECTOR_HDMI1_DEF;
+      hexElegido = p.hexExtra1;
     } else if (acc == "hdmi2") {
-      codigo = CODIGO_PROYECTOR_HDMI2_DEF;
+      hexElegido = p.hexExtra2;
     } else if (acc == "vga") {
-      codigo = CODIGO_PROYECTOR_VGA_DEF;
+      hexElegido = p.hexExtra3;
     } else if (acc == "freeze") {
-      codigo = CODIGO_PROYECTOR_CONGELAR_DEF;
+      hexElegido = p.hexExtra4;
     } else if (acc == "av_mute" || acc == "vol_mute" || acc == "mute") {
-      codigo = CODIGO_PROYECTOR_SILENCIO_DEF;
+      hexElegido = p.hexExtra5;
     } else if (acc == "vol_mas" || acc == "subir") {
-      codigo = CODIGO_PROYECTOR_VOL_MAS_DEF;
-      codigoAlternativo = CODIGO_PROYECTOR_VOL_MAS_ALT;
+      hexElegido = p.hexVolMas;
+      if (p.protocolo.equalsIgnoreCase("EPSON_NEC"))
+        codigoAltEpson = CODIGO_PROYECTOR_VOL_MAS_ALT;
     } else if (acc == "vol_menos" || acc == "bajar") {
-      codigo = CODIGO_PROYECTOR_VOL_MENOS_DEF;
-      codigoAlternativo = CODIGO_PROYECTOR_VOL_MENOS_ALT;
+      hexElegido = p.hexVolMenos;
+      if (p.protocolo.equalsIgnoreCase("EPSON_NEC"))
+        codigoAltEpson = CODIGO_PROYECTOR_VOL_MENOS_ALT;
     } else if (acc == "enter") {
-      codigo = CODIGO_PROYECTOR_ACEPTAR_DEF;
+      hexElegido = "0xC1AA0DF2";
     }
 
-    if (codigo != 0) {
-      Serial.printf("[IR GPIO %d] Proyector Epson NEC %s -> 0x%08lX\n",
-                    PIN_EMISOR_IR, acc.c_str(), (unsigned long)codigo);
-      enviarTramaEpsonNec(codigo);
-      if (codigoAlternativo != 0) {
-        delay(55);
-        enviarTramaEpsonNec(codigoAlternativo);
+    uint64_t codigo = 0;
+    uint64_t preambulo = 0;
+    parsearCodigoHexIr(p.hexPreambulo, preambulo);
+    if (parsearCodigoHexIr(hexElegido, codigo)) {
+      Serial.printf("[IR GPIO %d] Proyector %s (%s) %s -> 0x%llX\n",
+                    PIN_EMISOR_IR, p.nombre.c_str(), p.protocolo.c_str(),
+                    acc.c_str(), (unsigned long long)codigo);
+      enviarCodigoIrUniversal(p.protocolo, codigo, p.bits, preambulo);
+
+      if (codigoAltEpson != 0) {
+        delay(50);
+        enviarCodigoIrUniversal("EPSON_NEC", codigoAltEpson, 32, preambulo);
       }
-      if (esApagar) {
-        // Los proyectores Epson piden confirmar apagado con un 2do pulso tras 2
-        // segundos
+
+      if (esApagar && p.doblePulsoApagar) {
         segundoPulsoEpsonPendiente = true;
         momentoSegundoPulsoEpsonMs = millis() + PAUSA_PROYECTOR_APAGAR_MS;
+        segundoPulsoProto = p.protocolo;
+        segundoPulsoCodigo = codigo;
+        segundoPulsoBits = p.bits;
+        segundoPulsoPreambulo = preambulo;
         Serial.println(
-            F("[IR EPSON] Segundo pulso de apagado programado en 2000 ms"));
+            F("[IR PROYECTOR] Segundo pulso de apagado programado en 2000 ms"));
       }
     }
   }
 }
 
-// Dispara el segundo pulso de apagado Epson cuando transcurren los 2000 ms sin
-// bloquear HTTP
+// Dispara el segundo pulso de confirmacion de apagado tras 2000 ms sin bloquear HTTP
 void verificarSegundoPulsoEpson() {
   if (!segundoPulsoEpsonPendiente)
     return;
   if ((long)(millis() - momentoSegundoPulsoEpsonMs) >= 0) {
     segundoPulsoEpsonPendiente = false;
     Serial.println(
-        F("[IR EPSON] Enviando segundo pulso de confirmacion de apagado..."));
-    enviarTramaEpsonNec(CODIGO_PROYECTOR_APAGAR_DEF);
+        F("[IR PROYECTOR] Enviando segundo pulso de confirmacion de apagado..."));
+    enviarCodigoIrUniversal(segundoPulsoProto, segundoPulsoCodigo,
+                            segundoPulsoBits, segundoPulsoPreambulo);
   }
 }
 
@@ -496,6 +641,7 @@ void setup() {
 
   // 2. Inicializar emisor y receptor infrarrojo
   emisorIR.begin();
+  aireCoolix.begin();
   receptorIR.setUnknownThreshold(30);
   receptorIR.enableIRIn();
 
@@ -505,67 +651,9 @@ void setup() {
   configurarZonaHorariaAR();
   iniciarBaseDeDatos();
 
-  // 4. Iniciar Wi-Fi en modo dual: Punto de Acceso propio siempre encendido +
-  // cliente STA
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(RED_AP_NOMBRE, RED_AP_CLAVE);
-  delay(150);
-  IPAddress ipAp = WiFi.softAPIP();
-
-  // Servidor DNS en puerto 53 para portal cautivo en el Punto de Acceso propio
-  dnsPortal.start(53, "*", ipAp);
-
-  Serial.println(
-      F("------------------------------------------------------------"));
-  Serial.print(F("[RED PROPIA AP] Nombre Wi-Fi: "));
-  Serial.print(F(RED_AP_NOMBRE));
-  Serial.print(F(" | Clave: "));
-  Serial.println(F(RED_AP_CLAVE));
-  Serial.print(F("[RED PROPIA AP] Abrir en navegador: http://"));
-  Serial.println(ipAp);
-  Serial.println(
-      F("------------------------------------------------------------"));
-
-  // Intento rapido de conexion a las redes Wi-Fi de respaldo configuradas en
-  // config.h
-  for (int i = 0; i < TOTAL_REDES_WIFI; i++) {
-    if (strlen(REDES_WIFI[i].nombre) == 0)
-      continue;
-    indiceRedActual = i;
-    Serial.print(F("[WIFI CLIENTE] Probando red ("));
-    Serial.print(i + 1);
-    Serial.print(F("/"));
-    Serial.print(TOTAL_REDES_WIFI);
-    Serial.print(F("): "));
-    Serial.println(REDES_WIFI[i].nombre);
-
-    WiFi.disconnect(false);
-    delay(50);
-    WiFi.begin(REDES_WIFI[i].nombre, REDES_WIFI[i].clave);
-    unsigned long inicioEspera = millis();
-    while (WiFi.status() != WL_CONNECTED && (millis() - inicioEspera < 3000)) {
-      digitalWrite(PIN_LED_ESTADO, !digitalRead(PIN_LED_ESTADO));
-      delay(180);
-      Serial.print('.');
-    }
-    Serial.println();
-    if (WiFi.status() == WL_CONNECTED)
-      break;
-  }
-
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print(F("[WIFI CLIENTE] Conectado a "));
-    Serial.print(WiFi.SSID());
-    Serial.print(F(" | IP: http://"));
-    Serial.println(WiFi.localIP());
-    configTime(DESFASE_GMT_SEG, DESFASE_VERANO_SEG, "pool.ntp.org",
-               "time.nist.gov");
-    ntpIniciado = true;
-  } else {
-    WiFi.disconnect(false);
-    Serial.println(F("[WIFI CLIENTE] Sin red externa por ahora (la red propia "
-                     "ControlAula ya funciona)."));
-  }
+  // 4. Iniciar Punto de Acceso Wi-Fi dedicado y blindado (canal fijo, sin ahorro
+  //    de energia de modem ni escaneo de fondo que desconecte telefonos)
+  iniciarPuntoAccesoBlindado();
 
   // 5. Iniciar servicio mDNS para acceder por http://controlaula.local
   if (MDNS.begin(NOMBRE_MDNS)) {
@@ -609,27 +697,60 @@ void loop() {
 // TAREAS PERIODICAS EN SEGUNDO PLANO
 // -----------------------------------------------------------------------------
 
-// Reintenta conectar a una red Wi-Fi externa sin cortar el Punto de Acceso
-// propio
+// Levanta el Punto de Acceso Wi-Fi en canal fijo sin ahorro de energia ni saltos
+// de canal para garantizar conexion permanente con celulares Android e iOS
+void iniciarPuntoAccesoBlindado() {
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect(true, true);
+  delay(60);
+
+  WiFi.mode(WIFI_AP);
+  WiFi.setSleep(false);
+
+  IPAddress ipLocal(192, 168, 4, 1);
+  IPAddress puertaEnlace(192, 168, 4, 1);
+  IPAddress mascaraRed(255, 255, 255, 0);
+  WiFi.softAPConfig(ipLocal, puertaEnlace, mascaraRed);
+  WiFi.softAP(RED_AP_NOMBRE, RED_AP_CLAVE, CANAL_WIFI_AP, 0, MAX_CLIENTES_AP);
+  delay(120);
+
+  // Potencia de 17 dBm: cubre todo el aula evitando picos de corriente en 3.3V
+  // que podrian reiniciar el radio RF en placas alimentadas por USB
+  WiFi.setTxPower(WIFI_POWER_17dBm);
+
+  IPAddress ipAp = WiFi.softAPIP();
+  dnsPortal.stop();
+  dnsPortal.start(53, "*", ipAp);
+
+  Serial.println(
+      F("------------------------------------------------------------"));
+  Serial.printf("[RED AP ESTABLE] SSID: %s | Clave: %s | Canal: %d\n",
+                RED_AP_NOMBRE, RED_AP_CLAVE, CANAL_WIFI_AP);
+  Serial.print(F("[RED AP ESTABLE] Panel local: http://"));
+  Serial.println(ipAp);
+  Serial.println(
+      F("------------------------------------------------------------"));
+}
+
+// Perro guardian del Punto de Acceso: verifica que el AP permanezca siempre
+// activo sin ejecutar escaneos STA de fondo que corten la senal a los celulares
 void vigilarWifiCliente() {
-  if (WiFi.status() == WL_CONNECTED) {
-    if (!ntpIniciado) {
-      configTime(DESFASE_GMT_SEG, DESFASE_VERANO_SEG, "pool.ntp.org",
-                 "time.nist.gov");
-      ntpIniciado = true;
-    }
-    return;
+  if (WiFi.status() == WL_CONNECTED && !ntpIniciado) {
+    configTime(DESFASE_GMT_SEG, DESFASE_VERANO_SEG, "pool.ntp.org",
+               "time.nist.gov");
+    ntpIniciado = true;
   }
+
   unsigned long ahora = millis();
-  if (ahora - ultimaReconexionClienteMs >= 25000) {
-    ultimaReconexionClienteMs = ahora;
-    if (WiFi.softAPgetStationNum() == 0) {
-      WiFi.disconnect(false);
-      delay(50);
-      indiceRedActual = (indiceRedActual + 1) % TOTAL_REDES_WIFI;
-      WiFi.begin(REDES_WIFI[indiceRedActual].nombre,
-                 REDES_WIFI[indiceRedActual].clave);
-    }
+  if (ahora - ultimaVigilanciaApMs < 8000)
+    return;
+  ultimaVigilanciaApMs = ahora;
+
+  IPAddress ipActual = WiFi.softAPIP();
+  if ((WiFi.getMode() & WIFI_AP) == 0 || ipActual[0] != 192) {
+    Serial.println(F("[WATCHDOG AP] Restaurando Punto de Acceso ControlAula..."));
+    iniciarPuntoAccesoBlindado();
   }
 }
 
@@ -1037,6 +1158,9 @@ void configurarServidorWeb() {
     doc["aula_ubicacion"] = aula.ubicacion;
 
     JsonObject hardware = CA_DEFINIR_OBJ(doc, "hardware");
+    sincronizarHardwareAula(aula);
+    hardware["perfil_aire_id"] = aula.perfilAireId;
+    hardware["perfil_proyector_id"] = aula.perfilProyId;
     hardware["marca_aire"] = aula.marcaAire;
     hardware["protocolo_aire"] = aula.protoAire;
     hardware["marca_proyector"] = aula.marcaProy;
@@ -1146,11 +1270,18 @@ void configurarServidorWeb() {
     }
 
     RegistroAula &aula = bdAulas[indiceAula];
+    sincronizarHardwareAula(aula);
     String accion = aMinusculasRecortado(cuerpo["accion"] | "");
     if (accion == "apagar") {
       aula.aireEncendido = 0;
     } else if (accion == "prender" || accion == "encender") {
       aula.aireEncendido = 1;
+    } else if (accion == "temp_mas") {
+      aula.aireEncendido = 1;
+      aula.aireTemp = constrain(aula.aireTemp + 1, 17, 30);
+    } else if (accion == "temp_menos") {
+      aula.aireEncendido = 1;
+      aula.aireTemp = constrain(aula.aireTemp - 1, 17, 30);
     } else if (!cuerpo["encendido"].isNull()) {
       aula.aireEncendido = (cuerpo["encendido"].as<int>() == 1) ? 1 : 0;
     } else {
@@ -1158,7 +1289,7 @@ void configurarServidorWeb() {
     }
 
     if (!cuerpo["temp"].isNull())
-      aula.aireTemp = constrain(cuerpo["temp"].as<int>(), 16, 30);
+      aula.aireTemp = constrain(cuerpo["temp"].as<int>(), 17, 30);
     if (!cuerpo["modo"].isNull())
       aula.aireModo = cuerpo["modo"].as<String>();
     if (!cuerpo["fan"].isNull())
@@ -1166,13 +1297,20 @@ void configurarServidorWeb() {
     if (!cuerpo["swing"].isNull())
       aula.aireOscilacion = cuerpo["swing"].as<int>() ? 1 : 0;
 
-    String accionIr = (aula.aireEncendido == 1) ? "prender" : "apagar";
+    String accionIr = (aula.aireEncendido == 0)
+                          ? "apagar"
+                          : ((accion == "temp_mas" || accion == "temp_menos" ||
+                              accion == "modo" || accion == "fan" ||
+                              accion == "swing")
+                                 ? accion
+                                 : "prender");
     emitirIrDispositivo(aulaId, "aire", accionIr);
 
     String resumen =
         (aula.aireEncendido == 0)
-            ? ("Aire acondicionado APAGADO (" + aula.nombre + ")")
-            : ("Aire acondicionado ENCENDIDO (" + aula.nombre + ")");
+            ? ("Aire APAGADO (" + aula.nombre + ")")
+            : ("Aire " + String(aula.aireTemp) + "°C " + aula.aireModo + " (" +
+               aula.nombre + ")");
     registrarEventoLocal("panel", "CONTROL_AIRE",
                          resumen + " por " + bdUsuarios[indiceUsr].usuario,
                          aulaId);
@@ -1188,8 +1326,8 @@ void configurarServidorWeb() {
     res["aire_modo"] = aula.aireModo;
     res["aire_fan"] = aula.aireVentilador;
     res["aire_swing"] = aula.aireOscilacion;
-    res["marca_aire"] = "BGH";
-    res["protocolo_aire"] = "COOLIX";
+    res["marca_aire"] = aula.marcaAire;
+    res["protocolo_aire"] = aula.protoAire;
     String salida;
     serializeJson(res, salida);
     responderJson(200, salida);
@@ -1494,6 +1632,9 @@ void configurarServidorWeb() {
           (aula.id == ID_AULA_LOCAL) ? (unsigned long)(millis() / 1000) : 0UL;
 
       JsonObject hardware = CA_DEFINIR_OBJ(obj, "hardware");
+      sincronizarHardwareAula(aula);
+      hardware["perfil_aire_id"] = aula.perfilAireId;
+      hardware["perfil_proyector_id"] = aula.perfilProyId;
       hardware["marca_aire"] = aula.marcaAire;
       hardware["protocolo_aire"] = aula.protoAire;
       hardware["marca_proyector"] = aula.marcaProy;
@@ -1627,6 +1768,11 @@ void configurarServidorWeb() {
       aula.nombre = nombre;
       aula.tipo = (tipo.length() >= 2) ? tipo : "Aula";
       aula.activa = true;
+      if ((cuerpo["perfil_aire_id"] | 0) > 0)
+        aula.perfilAireId = cuerpo["perfil_aire_id"].as<int>();
+      if ((cuerpo["perfil_proyector_id"] | 0) > 0)
+        aula.perfilProyId = cuerpo["perfil_proyector_id"].as<int>();
+      sincronizarHardwareAula(aula);
 
       if (bdTotalUsuarios < MAX_USUARIOS) {
         RegistroUsuario &usr = bdUsuarios[bdTotalUsuarios++];
@@ -1675,6 +1821,12 @@ void configurarServidorWeb() {
 
       bdAulas[indiceAula].nombre = nombre;
       bdAulas[indiceAula].tipo = (tipo.length() >= 2) ? tipo : "Aula";
+      if ((cuerpo["perfil_aire_id"] | 0) > 0)
+        bdAulas[indiceAula].perfilAireId = cuerpo["perfil_aire_id"].as<int>();
+      if ((cuerpo["perfil_proyector_id"] | 0) > 0)
+        bdAulas[indiceAula].perfilProyId =
+            cuerpo["perfil_proyector_id"].as<int>();
+      sincronizarHardwareAula(bdAulas[indiceAula]);
 
       int indiceCuenta = buscarIndiceUsuarioPorAula(aulaId);
       if (indiceCuenta >= 0) {
@@ -2377,6 +2529,294 @@ void configurarServidorWeb() {
   });
 
   // =========================================================================
+  // 16B. API PERFILES Y CODIGOS INFRARROJOS (GET y POST /api/perfiles_ir.php)
+  //      Permite agregar nuevas marcas de aires/proyectores, clonar botones
+  //      desde el sensor KY-022 y probar codigos en vivo sobre GPIO 18.
+  // =========================================================================
+  servidorLocal.on("/api/perfiles_ir.php", HTTP_GET, []() {
+    RegistroSesion *ses = nullptr;
+    int indiceUsr = -1;
+    if (!requerirAutenticacionApi(ses, indiceUsr, true))
+      return;
+
+    CA_DOC_JSON(doc, 12288);
+    doc["ok"] = true;
+    JsonArray arrPerfiles = CA_DEFINIR_ARR(doc, "perfiles");
+    for (int i = 0; i < bdTotalPerfilesIr; i++) {
+      RegistroPerfilIr &p = bdPerfilesIr[i];
+      JsonObject obj = CA_AGREGAR_OBJ(arrPerfiles);
+      obj["id"] = p.id;
+      obj["nombre"] = p.nombre;
+      obj["categoria"] = p.categoria;
+      obj["protocolo"] = p.protocolo;
+      obj["bits"] = p.bits;
+      obj["nativo_coolix"] = p.nativoCoolix ? 1 : 0;
+      obj["doble_pulso"] = p.doblePulsoApagar ? 1 : 0;
+      obj["hex_preambulo"] = p.hexPreambulo;
+      obj["hex_prender"] = p.hexPrender;
+      obj["hex_apagar"] = p.hexApagar;
+      obj["hex_extra1"] = p.hexExtra1;
+      obj["hex_extra2"] = p.hexExtra2;
+      obj["hex_extra3"] = p.hexExtra3;
+      obj["hex_extra4"] = p.hexExtra4;
+      obj["hex_extra5"] = p.hexExtra5;
+      obj["hex_vol_mas"] = p.hexVolMas;
+      obj["hex_vol_menos"] = p.hexVolMenos;
+    }
+
+    JsonArray arrCapturas = CA_DEFINIR_ARR(doc, "capturas");
+    for (int i = bdTotalCapturas - 1; i >= 0; i--) {
+      JsonObject obj = CA_AGREGAR_OBJ(arrCapturas);
+      obj["id"] = bdCapturas[i].id;
+      obj["protocolo"] = bdCapturas[i].protocolo;
+      obj["valor"] = bdCapturas[i].valor;
+      obj["bits"] = bdCapturas[i].bits;
+      obj["creado_en"] = bdCapturas[i].creadoEn;
+    }
+
+    String salida;
+    serializeJson(doc, salida);
+    responderJson(200, salida);
+  });
+
+  servidorLocal.on("/api/perfiles_ir.php", HTTP_POST, []() {
+    RegistroSesion *ses = nullptr;
+    int indiceUsr = -1;
+    if (!requerirAutenticacionApi(ses, indiceUsr, true))
+      return;
+
+    CA_DOC_JSON(cuerpo, 2048);
+    if (!analizarCuerpoJson(cuerpo)) {
+      responderErrorJson(400, "JSON invalido");
+      return;
+    }
+    if (!validarTokenCsrf(ses, cuerpo.as<JsonObjectConst>()))
+      return;
+
+    String op = aMinusculasRecortado(cuerpo["operacion"] | "");
+
+    if (op == "probar_codigo") {
+      String proto = cuerpo["protocolo"] | "NEC";
+      String hex = cuerpo["codigo_hex"] | "";
+      String preHex = cuerpo["preambulo_hex"] | "";
+      int bits = cuerpo["bits"] | 32;
+      uint64_t valor = 0;
+      uint64_t pre = 0;
+      parsearCodigoHexIr(preHex, pre);
+      if (!parsearCodigoHexIr(hex, valor)) {
+        responderErrorJson(422, "Ingrese un codigo hexadecimal valido (ej. 0xC1AA09F6)");
+        return;
+      }
+      enviarCodigoIrUniversal(proto, valor, bits, pre);
+      responderExitoMensaje("Señal infrarroja emitida (" + proto + " · " + hex + ")");
+      return;
+    }
+
+    if (op == "limpiar_capturas") {
+      bdTotalCapturas = 0;
+      responderExitoMensaje("Historial de capturas limpiado");
+      return;
+    }
+
+    if (op == "asignar_aula") {
+      int aulaId = cuerpo["aula_id"] | 0;
+      int idxAula = buscarIndiceAula(aulaId);
+      if (idxAula < 0) {
+        responderErrorJson(404, "Aula no encontrada");
+        return;
+      }
+      if ((cuerpo["perfil_aire_id"] | 0) > 0)
+        bdAulas[idxAula].perfilAireId = cuerpo["perfil_aire_id"].as<int>();
+      if ((cuerpo["perfil_proyector_id"] | 0) > 0)
+        bdAulas[idxAula].perfilProyId = cuerpo["perfil_proyector_id"].as<int>();
+      sincronizarHardwareAula(bdAulas[idxAula]);
+      guardarBaseDeDatos();
+      registrarEventoLocal("panel", "PERFIL_IR_AULA",
+                           "Perfiles IR actualizados en '" +
+                               bdAulas[idxAula].nombre + "'",
+                           aulaId);
+      responderExitoMensaje("Equipos infrarrojos asignados a " +
+                            bdAulas[idxAula].nombre);
+      return;
+    }
+
+    if (op == "crear" || op == "editar") {
+      int id = cuerpo["id"] | 0;
+      String nombre = cuerpo["nombre"] | "";
+      nombre.trim();
+      String categoria = aMinusculasRecortado(cuerpo["categoria"] | "aire");
+      String protocolo = cuerpo["protocolo"] | "NEC";
+      protocolo.trim();
+      protocolo.toUpperCase();
+      int bits = constrain(cuerpo["bits"] | 32, 8, 64);
+
+      if (nombre.length() < 2) {
+        responderErrorJson(422, "Indique la marca o nombre del equipo");
+        return;
+      }
+      if (categoria != "aire" && categoria != "proyector") {
+        responderErrorJson(422, "Categoria invalida");
+        return;
+      }
+
+      int idx = -1;
+      if (op == "editar" && id > 0) {
+        idx = buscarIndicePerfilIr(id);
+        if (idx < 0) {
+          responderErrorJson(404, "Perfil IR no encontrado");
+          return;
+        }
+      } else {
+        if (bdTotalPerfilesIr >= MAX_PERFILES_IR) {
+          responderErrorJson(422, "Limite maximo de 16 perfiles IR alcanzado");
+          return;
+        }
+        idx = bdTotalPerfilesIr++;
+        bdPerfilesIr[idx] = RegistroPerfilIr();
+        bdPerfilesIr[idx].id = bdSigPerfilIrId++;
+      }
+
+      RegistroPerfilIr &p = bdPerfilesIr[idx];
+      p.nombre = nombre;
+      p.categoria = categoria;
+      p.protocolo = protocolo;
+      p.bits = bits;
+      p.nativoCoolix = (cuerpo["nativo_coolix"] | 0) == 1;
+      p.doblePulsoApagar = (cuerpo["doble_pulso"] | 0) == 1;
+      p.hexPreambulo = cuerpo["hex_preambulo"] | "";
+      p.hexPrender = cuerpo["hex_prender"] | "";
+      p.hexApagar = cuerpo["hex_apagar"] | "";
+      p.hexExtra1 = cuerpo["hex_extra1"] | "";
+      p.hexExtra2 = cuerpo["hex_extra2"] | "";
+      p.hexExtra3 = cuerpo["hex_extra3"] | "";
+      p.hexExtra4 = cuerpo["hex_extra4"] | "";
+      p.hexExtra5 = cuerpo["hex_extra5"] | "";
+      p.hexVolMas = cuerpo["hex_vol_mas"] | "";
+      p.hexVolMenos = cuerpo["hex_vol_menos"] | "";
+
+      for (int k = 0; k < bdTotalAulas; k++) {
+        sincronizarHardwareAula(bdAulas[k]);
+      }
+      guardarBaseDeDatos();
+      registrarEventoLocal("panel", "GUARDAR_PERFIL_IR",
+                           "Perfil IR '" + p.nombre + "' (" + p.protocolo +
+                               ") guardado por " +
+                               bdUsuarios[indiceUsr].usuario,
+                           0);
+      responderExitoMensaje("Perfil infrarrojo '" + p.nombre + "' guardado");
+      return;
+    }
+
+    if (op == "eliminar") {
+      int id = cuerpo["id"] | 0;
+      if (id == 1 || id == 2) {
+        responderErrorJson(422, "Los perfiles base de fabrica (#1 y #2) estan protegidos");
+        return;
+      }
+      int idx = buscarIndicePerfilIr(id);
+      if (idx < 0) {
+        responderErrorJson(404, "Perfil IR no encontrado");
+        return;
+      }
+      String nombreBorrado = bdPerfilesIr[idx].nombre;
+      for (int i = idx; i < bdTotalPerfilesIr - 1; i++) {
+        bdPerfilesIr[i] = bdPerfilesIr[i + 1];
+      }
+      bdTotalPerfilesIr--;
+
+      for (int k = 0; k < bdTotalAulas; k++) {
+        if (bdAulas[k].perfilAireId == id) bdAulas[k].perfilAireId = 1;
+        if (bdAulas[k].perfilProyId == id) bdAulas[k].perfilProyId = 2;
+        sincronizarHardwareAula(bdAulas[k]);
+      }
+      guardarBaseDeDatos();
+      registrarEventoLocal("panel", "ELIMINAR_PERFIL_IR",
+                           "Perfil IR '" + nombreBorrado + "' eliminado", 0);
+      responderExitoMensaje("Perfil '" + nombreBorrado + "' eliminado");
+      return;
+    }
+
+    responderErrorJson(400, "Operacion no reconocida");
+  });
+
+  // =========================================================================
+  // 16C. API ESTADO Y CONEXION WI-FI BAJO DEMANDA (GET/POST /api/red_wifi.php)
+  // =========================================================================
+  servidorLocal.on("/api/red_wifi.php", HTTP_GET, []() {
+    RegistroSesion *ses = nullptr;
+    int indiceUsr = -1;
+    if (!requerirAutenticacionApi(ses, indiceUsr, true))
+      return;
+
+    CA_DOC_JSON(doc, 512);
+    doc["ok"] = true;
+    doc["ap_ssid"] = RED_AP_NOMBRE;
+    doc["ap_ip"] = WiFi.softAPIP().toString();
+    doc["ap_canal"] = CANAL_WIFI_AP;
+    doc["ap_clientes"] = WiFi.softAPgetStationNum();
+    doc["sta_conectado"] = (WiFi.status() == WL_CONNECTED) ? 1 : 0;
+    doc["sta_ssid"] = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : "";
+    doc["sta_ip"] =
+        (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "";
+    doc["heap_libre"] = ESP.getFreeHeap();
+    doc["uptime_seg"] = (unsigned long)(millis() / 1000);
+    String salida;
+    serializeJson(doc, salida);
+    responderJson(200, salida);
+  });
+
+  servidorLocal.on("/api/red_wifi.php", HTTP_POST, []() {
+    RegistroSesion *ses = nullptr;
+    int indiceUsr = -1;
+    if (!requerirAutenticacionApi(ses, indiceUsr, true))
+      return;
+
+    CA_DOC_JSON(cuerpo, 512);
+    if (!analizarCuerpoJson(cuerpo)) {
+      responderErrorJson(400, "JSON invalido");
+      return;
+    }
+    if (!validarTokenCsrf(ses, cuerpo.as<JsonObjectConst>()))
+      return;
+
+    String op = aMinusculasRecortado(cuerpo["operacion"] | "");
+    if (op == "solo_ap") {
+      iniciarPuntoAccesoBlindado();
+      responderExitoMensaje("Modo Punto de Acceso exclusivo restablecido en canal " + String(CANAL_WIFI_AP));
+      return;
+    }
+    if (op == "conectar_sta") {
+      String ssid = cuerpo["ssid"] | "";
+      String clave = cuerpo["clave"] | "";
+      ssid.trim();
+      if (ssid.length() == 0) {
+        responderErrorJson(422, "Indique el nombre de la red Wi-Fi");
+        return;
+      }
+      WiFi.mode(WIFI_AP_STA);
+      WiFi.setSleep(false);
+      WiFi.begin(ssid.c_str(), clave.c_str());
+      unsigned long inicio = millis();
+      while (WiFi.status() != WL_CONNECTED && (millis() - inicio < 5500)) {
+        delay(150);
+      }
+      if (WiFi.status() == WL_CONNECTED) {
+        configTime(DESFASE_GMT_SEG, DESFASE_VERANO_SEG, "pool.ntp.org",
+                   "time.nist.gov");
+        ntpIniciado = true;
+        responderExitoMensaje("Conectado a '" + ssid + "' (IP: " +
+                              WiFi.localIP().toString() + ")");
+      } else {
+        iniciarPuntoAccesoBlindado();
+        responderErrorJson(422, "No se pudo conectar a '" + ssid +
+                                    "'. Se mantuvo la red ControlAula estable.");
+      }
+      return;
+    }
+    responderErrorJson(400, "Operacion Wi-Fi invalida");
+  });
+
+  // =========================================================================
   // 17. RUTAS RAPIDAS DE DIAGNOSTICO TECNICO
   // =========================================================================
   servidorLocal.on("/estado", HTTP_GET, []() {
@@ -2397,17 +2837,30 @@ void configurarServidorWeb() {
   });
 
   // =========================================================================
-  // 18. PORTAL CAUTIVO (ANDROID, iOS, WINDOWS) Y RESPUESTA CORS OPTIONS
+  // 18. VERIFICACION DE CONECTIVIDAD WI-FI (ANDROID, iOS, WINDOWS)
+  //     Responde 204 / Success a las sondas del sistema operativo para evitar
+  //     que Android o Motorola desconecten automaticamente el Wi-Fi local por
+  //     "falta de Internet" o desvien el trafico hacia datos moviles 4G.
   // =========================================================================
-  auto redirigirPortal = []() {
+  servidorLocal.on("/generate_204", HTTP_GET, []() {
+    servidorLocal.send(204, "text/plain", "");
+  });
+  servidorLocal.on("/gen_204", HTTP_GET, []() {
+    servidorLocal.send(204, "text/plain", "");
+  });
+  servidorLocal.on("/hotspot-detect.html", HTTP_GET, []() {
+    servidorLocal.send(200, "text/html",
+                       "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>");
+  });
+  servidorLocal.on("/connecttest.txt", HTTP_GET, []() {
+    servidorLocal.send(200, "text/plain", "Microsoft Connect Test");
+  });
+  servidorLocal.on("/ncsi.txt", HTTP_GET, []() {
+    servidorLocal.send(200, "text/plain", "Microsoft NCSI");
+  });
+  servidorLocal.on("/fwlink", HTTP_GET, []() {
     redirigirA("http://" + WiFi.softAPIP().toString() + "/login.php");
-  };
-  servidorLocal.on("/generate_204", HTTP_GET, redirigirPortal);
-  servidorLocal.on("/gen_204", HTTP_GET, redirigirPortal);
-  servidorLocal.on("/hotspot-detect.html", HTTP_GET, redirigirPortal);
-  servidorLocal.on("/connecttest.txt", HTTP_GET, redirigirPortal);
-  servidorLocal.on("/ncsi.txt", HTTP_GET, redirigirPortal);
-  servidorLocal.on("/fwlink", HTTP_GET, redirigirPortal);
+  });
 
   servidorLocal.onNotFound([]() {
     if (servidorLocal.method() == HTTP_OPTIONS) {

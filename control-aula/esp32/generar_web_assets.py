@@ -236,7 +236,13 @@ const TRAZOS={
 'volumen-alto':'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13"/>',
 'wifi':'<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/>',
 'viento':'<path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>',
-'telefono':'<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'
+'telefono':'<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+'remoto':'<rect x="7" y="4" width="10" height="18" rx="3"/><circle cx="12" cy="9" r="1.5"/><path d="M10 14h.01M14 14h.01M10 17h.01M14 17h.01M9.5 2a4 4 0 0 1 5 0"/>',
+'onda':'<path d="M2 12h2m16 0h2M6 8a6 6 0 0 1 12 0M8.5 11a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/>',
+'fuego':'<path d="M12 2c.5 3.5 4 5 4 9a4 4 0 1 1-8 0c0-2 1-3.5 2-5 .5 1.5 2 2 2 2s0-3.5 0-6z"/>',
+'mas':'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+'menos':'<line x1="5" y1="12" x2="19" y2="12"/>',
+'ojo':'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
 };
 // Compatibilidad con nombres heredados guardados previamente en la memoria Flash
 const ALIAS={'door-open':'puerta','cpu':'procesador','tools':'herramientas','people':'personas','book':'libro','building':'edificio','briefcase':'maletin','pc-display':'computadora','easel2':'pizarra','mortarboard':'academico','house-door':'casa'};
@@ -264,77 +270,84 @@ HTML_LOGIN = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
-<meta name="theme-color" content="#0d6efd">
+<meta name="theme-color" content="#1e293b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Control Aula">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
-<title>Iniciar Sesión | Control de Aula</title>
+<title>Acceso | Control de Aula</title>
 <script>
-(function(){try{var p=JSON.parse(localStorage.getItem('control_aula_prefs_v3')||localStorage.getItem('control_aula_prefs_bs5')||'{}'),r=document.documentElement,t=p.tema||'claro';if(t==='auto')t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'claro':'oscuro';r.setAttribute('data-tema',t);var ac=p.acento==='custom'?'personalizado':(p.acento||'azul');r.setAttribute('data-acento',ac);if(p.fuente)r.setAttribute('data-fuente',p.fuente);if(p.densidad)r.setAttribute('data-densidad',p.densidad);if(p.altoContraste)r.setAttribute('data-contraste','alto');if(p.reducirAnimaciones)r.setAttribute('data-movimiento','reducido');if(p.escalaPct){var pct=Math.max(85,Math.min(130,parseInt(p.escalaPct,10)||100));r.style.setProperty('--escala-interfaz',(pct/100).toFixed(2));}var col=p.colorPersonalizado||p.colorCustom;if(ac==='personalizado'&&col){r.style.setProperty('--color-primario',col);r.style.setProperty('--color-primario-hover',col);r.style.setProperty('--texto-destacado',col);}}catch(e){}})();
+(function(){try{var p=JSON.parse(localStorage.getItem('control_aula_prefs_v3')||'{}'),r=document.documentElement,t=p.tema||'claro';if(t==='auto')t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'claro':'oscuro';r.setAttribute('data-tema',t);var ac=p.acento==='custom'?'personalizado':(p.acento||'azul');r.setAttribute('data-acento',ac);if(p.fuente)r.setAttribute('data-fuente',p.fuente);if(p.densidad)r.setAttribute('data-densidad',p.densidad);if(p.altoContraste)r.setAttribute('data-contraste','alto');if(p.reducirAnimaciones)r.setAttribute('data-movimiento','reducido');if(p.escalaPct){var pct=Math.max(85,Math.min(130,parseInt(p.escalaPct,10)||100));r.style.setProperty('--escala-interfaz',(pct/100).toFixed(2));}var col=p.colorPersonalizado||p.colorCustom;if(ac==='personalizado'&&col){r.style.setProperty('--color-primario',col);r.style.setProperty('--color-primario-hover',col);r.style.setProperty('--texto-destacado',col);}}catch(e){}})();
 </script>
 <link rel="stylesheet" href="assets/css/estilos.css">
 </head>
-<body class="cuerpo-acceso fondo-pagina caja-flex alinear-centro relleno-y-4 alto-pantalla">
-<div class="contenedor envoltorio-acceso" style="max-width:420px;">
-<div class="tarjeta sombra-chica borde tarjeta-acceso">
-<div class="tarjeta-cabecera fondo-primario texto-blanco texto-centro relleno-y-3 sin-borde">
-<i class="icono ico-edificio-config tam-2 bloque margen-abajo-1"></i>
-<h1 class="titulo-5 peso-negrita margen-abajo-0">Sistema de Control de Aula</h1>
-<small class="opacidad-75">Climatización, Iluminación y Proyección · ESP32 Local</small>
-</div>
-<div class="tarjeta-cuerpo relleno-4">
-<div id="accesoError" class="alerta alerta-error caja-flex alinear-centro relleno-y-2 relleno-x-3 texto-chico margen-abajo-3" role="alert" style="display:none!important;">
-<i class="icono ico-advertencia margen-der-2 flex-fijo"></i>
-<div id="accesoErrorTxt"></div>
-</div>
-<form id="formularioAcceso" method="POST" action="login.php" class="formulario-acceso">
-<div class="margen-abajo-3">
-<label for="usuario" class="etiqueta-campo peso-semi texto-chico margen-abajo-1">Usuario</label>
-<div class="grupo-entrada">
-<span class="texto-grupo-entrada"><i class="icono ico-persona"></i></span>
-<input type="text" class="campo-texto" id="usuario" name="usuario" required autocomplete="username" autofocus placeholder="Ej: aula101 o admin">
-</div>
-</div>
-<div class="margen-abajo-4">
-<label for="password" class="etiqueta-campo peso-semi texto-chico margen-abajo-1">Contraseña</label>
-<div class="grupo-entrada">
-<span class="texto-grupo-entrada"><i class="icono ico-candado"></i></span>
-<input type="password" class="campo-texto" id="password" name="password" required autocomplete="current-password" placeholder="••••••••">
-</div>
-</div>
-<button type="submit" id="botonIngresar" class="boton boton-primario ancho-100 relleno-y-2 peso-semi">
-<i class="icono ico-ingresar margen-der-1"></i>
-<span>Ingresar al Aula</span>
-</button>
-<button type="button" id="botonInstalarPwa" class="boton boton-borde-primario ancho-100 relleno-y-2 peso-semi margen-arriba-2" style="display:none;">
-<i class="icono ico-mas-circulo margen-der-1"></i>
-<span>Instalar App en el Celular</span>
-</button>
-<a id="botonDescargarApk" href="/ControlAula.apk" download="ControlAula.apk" class="boton boton-borde-exito ancho-100 relleno-y-2 peso-semi margen-arriba-2">
-<i class="icono ico-red-local margen-der-1"></i>
-<span>Descargar App Android (.apk)</span>
-</a>
-</form>
-</div>
-<div class="tarjeta-pie fondo-pagina texto-centro relleno-y-2">
-<small class="texto-secundario"><i class="icono ico-escudo-candado margen-der-1"></i>Acceso exclusivo para docentes y administradores</small>
-</div>
-</div>
-</div>
+<body class="acceso-cuerpo">
+<main class="acceso-envoltorio">
+  <section class="acceso-tarjeta">
+    <div class="acceso-marca">
+      <div class="acceso-logo"><i class="icono ico-controles"></i></div>
+      <div>
+        <h1 class="acceso-titulo">Control de Aula</h1>
+        <p class="acceso-subtitulo">Luces, aire acondicionado y proyector del salón</p>
+      </div>
+    </div>
+
+    <div id="accesoError" class="alerta alerta-error caja-flex alinear-centro separacion-2 texto-chico margen-abajo-3" role="alert" style="display:none!important;">
+      <i class="icono ico-advertencia flex-fijo"></i>
+      <div id="accesoErrorTxt"></div>
+    </div>
+
+    <form id="formularioAcceso" method="POST" action="login.php" class="acceso-formulario">
+      <div class="campo-bloque">
+        <label for="usuario" class="etiqueta-campo">Usuario o espacio</label>
+        <div class="entrada-con-icono">
+          <i class="icono ico-persona"></i>
+          <input type="text" class="campo-texto" id="usuario" name="usuario" required autocomplete="username" autofocus>
+        </div>
+      </div>
+
+      <div class="campo-bloque">
+        <label for="password" class="etiqueta-campo">Contraseña</label>
+        <div class="entrada-con-icono">
+          <i class="icono ico-candado"></i>
+          <input type="password" class="campo-texto campo-clave-con-ojo" id="password" name="password" required autocomplete="current-password">
+          <button type="button" id="botonVerClave" class="boton-ojo-clave" aria-label="Mostrar u ocultar contraseña" title="Mostrar contraseña">
+            <i id="iconoVerClave" class="icono ico-ojo"></i>
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" id="botonIngresar" class="boton boton-primario boton-acceso-principal">
+        <span>Ingresar</span>
+        <i class="icono ico-ingresar"></i>
+      </button>
+    </form>
+
+    <div class="acceso-descargas ocultar-en-apk" id="bloqueDescargasAcceso">
+      <button type="button" id="botonInstalarPwa" class="boton boton-sutil ancho-100" style="display:none;">
+        <i class="icono ico-mas-circulo"></i>
+        <span>Instalar acceso rápido</span>
+      </button>
+      <a id="botonDescargarApk" href="/ControlAula.apk" download="ControlAula.apk" class="boton boton-sutil ancho-100">
+        <i class="icono ico-telefono"></i>
+        <span>Descargar App Android</span>
+      </a>
+    </div>
+  </section>
+</main>
 <script>""" + ICONOS_SVG_JS + r"""
 (function(){
-// Ocultar el boton de descarga del APK si ya se esta ejecutando dentro de la app Android
-if(window.AndroidApp){const enlaceApk=document.getElementById('botonDescargarApk');if(enlaceApk)enlaceApk.style.display='none';}
-// Registrar el Service Worker para soporte PWA sin conexion
+if(window.AndroidApp){document.querySelectorAll('.ocultar-en-apk').forEach(el=>el.style.display='none');}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(()=>{});}
 let eventoInstalacionPwa=null;const botonPwa=document.getElementById('botonInstalarPwa');
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();eventoInstalacionPwa=e;if(botonPwa)botonPwa.style.display='';});
 window.addEventListener('appinstalled',()=>{eventoInstalacionPwa=null;if(botonPwa)botonPwa.style.display='none';});
 if(botonPwa){botonPwa.addEventListener('click',async()=>{if(!eventoInstalacionPwa)return;eventoInstalacionPwa.prompt();await eventoInstalacionPwa.userChoice;eventoInstalacionPwa=null;botonPwa.style.display='none';});}
 const formulario=document.getElementById('formularioAcceso'),cajaError=document.getElementById('accesoError'),textoError=document.getElementById('accesoErrorTxt'),botonEnviar=document.getElementById('botonIngresar');
+const campoClave=document.getElementById('password'),botonVerClave=document.getElementById('botonVerClave'),iconoVerClave=document.getElementById('iconoVerClave');
+if(botonVerClave&&campoClave){botonVerClave.addEventListener('click',()=>{const mostrar=campoClave.type==='password';campoClave.type=mostrar?'text':'password';botonVerClave.title=mostrar?'Ocultar contraseña':'Mostrar contraseña';if(iconoVerClave){iconoVerClave.removeAttribute('data-icono-listo');iconoVerClave.className='icono '+(mostrar?'ico-ojo-tachado':'ico-ojo');if(window.__dibujarIconos)window.__dibujarIconos(botonVerClave);}});}
 const parametrosUrl=new URLSearchParams(location.search);
 if(parametrosUrl.get('err')){textoError.textContent=parametrosUrl.get('err');cajaError.style.removeProperty('display');}
 formulario.addEventListener('submit',async function(evento){
@@ -348,7 +361,7 @@ formulario.addEventListener('submit',async function(evento){
     textoError.textContent=(datos&&datos.error)||'Credenciales incorrectas. Verifique usuario y contraseña.';
     cajaError.style.removeProperty('display');
   }catch(ex){
-    textoError.textContent='No se pudo conectar con el ESP32.';
+    textoError.textContent='No se pudo conectar con el módulo del aula.';
     cajaError.style.removeProperty('display');
   }finally{botonEnviar.disabled=false;}
 });
@@ -386,35 +399,33 @@ def construir_js_panel() -> str:
         ICONOS_SVG_JS
         + r"""
 (function(){
-  // Si se abre desde la app Android nativa, se oculta el boton de descarga del APK
   if (window.AndroidApp) {
-    const enlaceApk = document.getElementById('botonDescargarApk');
-    if (enlaceApk) enlaceApk.style.display = 'none';
+    document.querySelectorAll('.ocultar-en-apk').forEach(el => { el.style.display = 'none'; });
   }
   // Registro del Service Worker para funcionamiento rapido e instalacion PWA
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   }
   let eventoInstalacionPwa = null;
-  const botonPwa = document.getElementById('botonInstalarPwa');
+  const botonesPwa = document.querySelectorAll('.boton-instalar-pwa, #botonInstalarPwa');
   window.addEventListener('beforeinstallprompt', (evento) => {
     evento.preventDefault();
     eventoInstalacionPwa = evento;
-    if (botonPwa) botonPwa.style.display = '';
+    botonesPwa.forEach(b => { b.style.display = ''; });
   });
   window.addEventListener('appinstalled', () => {
     eventoInstalacionPwa = null;
-    if (botonPwa) botonPwa.style.display = 'none';
+    botonesPwa.forEach(b => { b.style.display = 'none'; });
   });
-  if (botonPwa) {
+  botonesPwa.forEach(botonPwa => {
     botonPwa.addEventListener('click', async () => {
       if (!eventoInstalacionPwa) return;
       eventoInstalacionPwa.prompt();
       await eventoInstalacionPwa.userChoice;
       eventoInstalacionPwa = null;
-      botonPwa.style.display = 'none';
+      botonesPwa.forEach(b => { b.style.display = 'none'; });
     });
-  }
+  });
 })();
 (async function(){
   'use strict';
@@ -446,39 +457,29 @@ def construir_js_panel() -> str:
     window.AULA_SESION_ID = sesion.aula_id || 1;
     window.PREFS_SERVIDOR_DB = sesion.preferencias || null;
 
-    // Mostrar herramientas administrativas solo si el usuario tiene rol admin
+    // Mostrar elementos exclusivos de administrador o de cuenta fija de aula
     const esAdminSesion = (sesion.rol === 'admin');
-    const contSelector = document.getElementById('selectorAulaContenedor');
-    const insigniaFija = document.getElementById('insigniaEspacioFijo');
-    const contAdmin = document.getElementById('contenedorPanelAdmin');
+    document.documentElement.setAttribute('data-rol', esAdminSesion ? 'admin' : 'aula');
     if (esAdminSesion) {
-      if (contSelector) contSelector.style.display = '';
-      if (insigniaFija) insigniaFija.style.display = 'none';
-      if (contAdmin) contAdmin.style.display = '';
+      document.querySelectorAll('.solo-admin').forEach(el => { el.style.display = ''; });
+      document.querySelectorAll('.solo-aula').forEach(el => { el.remove(); });
     } else {
-      if (contSelector) contSelector.remove();
-      if (contAdmin) contAdmin.remove();
-      if (insigniaFija) {
-        insigniaFija.style.display = 'inline-flex';
-        const nombreEl = document.getElementById('nombreEspacioFijo');
-        if (nombreEl) nombreEl.textContent = (sesion.aula_nombre || 'Aula 101').replace(/\s*-\s*General/i, '').trim();
-        const iconoEl = document.getElementById('iconoEspacioFijo');
-        if (iconoEl) {
-          iconoEl.removeAttribute('data-icono-listo');
-          const tipo = sesion.aula_tipo || 'Aula';
-          iconoEl.className = 'icono ' + (tipo === 'Laboratorio' ? 'ico-procesador' : (tipo === 'Taller' ? 'ico-herramientas' : 'ico-casa')) + ' texto-primario';
-        }
-      }
+      document.querySelectorAll('.solo-admin').forEach(el => { el.remove(); });
+      document.querySelectorAll('.solo-aula').forEach(el => { el.style.display = ''; });
+      const nombreLimpio = (sesion.aula_nombre || 'Aula 101').replace(/\s*-\s*General/i, '').trim();
+      document.querySelectorAll('.texto-aula-fija').forEach(el => { el.textContent = nombreLimpio; });
     }
-    // Completar datos de la pestana Mi Perfil
+    // Completar datos de cuenta en barra lateral y ajustes
+    const nombreMostrar = sesion.nombre_completo || sesion.usuario || '';
+    document.querySelectorAll('.texto-usuario-sesion').forEach(el => { el.textContent = nombreMostrar; });
     const perfilUsr = document.getElementById('perfilUsuarioTxt');
     if (perfilUsr) perfilUsr.textContent = sesion.usuario || '';
     const perfilRol = document.getElementById('perfilRolTxt');
-    if (perfilRol) perfilRol.textContent = esAdminSesion ? 'Administrador del Sistema' : 'Cuenta de Aula / Espacio';
+    if (perfilRol) perfilRol.textContent = esAdminSesion ? 'Administrador General' : 'Cuenta de Espacio';
     const perfilInsignia = document.getElementById('perfilRolInsignia');
-    if (perfilInsignia) perfilInsignia.textContent = esAdminSesion ? 'Admin' : 'Espacio';
+    if (perfilInsignia) perfilInsignia.textContent = esAdminSesion ? 'Admin' : 'Aula';
     const perfilNombre = document.getElementById('campoPerfilNombre');
-    if (perfilNombre) perfilNombre.value = sesion.nombre_completo || sesion.usuario || '';
+    if (perfilNombre) perfilNombre.value = nombreMostrar;
     if (window.__dibujarIconos) window.__dibujarIconos(document);
   } catch (error) {
     console.error('Error iniciando sesion local:', error);
@@ -494,10 +495,10 @@ def construir_js_panel() -> str:
 # 6. MINIFICADORES SEGUROS Y CONVERSION A ARREGLOS C++ EN MEMORIA PROGMEM
 # ---------------------------------------------------------------------------
 def minificar_css(codigo_css: str) -> str:
-    """Elimina comentarios y espacios redundantes del CSS para ahorrar Flash."""
+    """Elimina comentarios y espacios redundantes del CSS sin romper calc()."""
     codigo_css = re.sub(r"/\*.*?\*/", "", codigo_css, flags=re.S)
     codigo_css = re.sub(r"\s+", " ", codigo_css)
-    codigo_css = re.sub(r"\s*([{}:;,>+~])\s*", r"\1", codigo_css)
+    codigo_css = re.sub(r"\s*([{}:;,>~])\s*", r"\1", codigo_css)
     codigo_css = codigo_css.replace(";}", "}")
     return codigo_css.strip()
 
@@ -528,7 +529,7 @@ def convertir_a_arreglo_c(nombre: str, datos: bytes, comprimir: bool = True):
     return bloque, len(datos), len(contenido_final)
 
 # Codigo del Service Worker para cachear recursos estaticos en el navegador (PWA)
-CODIGO_SW_JS = r"""const NOMBRE_CACHE='control-aula-esp32-v4';
+CODIGO_SW_JS = r"""const NOMBRE_CACHE='control-aula-esp32-v11';
 const RECURSOS_ESTATICOS=['/assets/css/estilos.css','/assets/js/panel.js','/assets/icons/icon-192.png','/assets/icons/icon-512.png','/assets/icons/icon.svg','/manifest.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(NOMBRE_CACHE).then(c=>c.addAll(RECURSOS_ESTATICOS)).catch(()=>{}));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==NOMBRE_CACHE).map(k=>caches.delete(k)))));self.clients.claim();});

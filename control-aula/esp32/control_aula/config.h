@@ -21,6 +21,8 @@
 // -----------------------------------------------------------------------------
 #define RED_AP_NOMBRE "ControlAula"
 #define RED_AP_CLAVE "12345678"
+#define CANAL_WIFI_AP 6
+#define MAX_CLIENTES_AP 8
 #define NOMBRE_MDNS "controlaula"
 #define PUERTO_LOCAL_HTTP 80
 
@@ -52,7 +54,7 @@
 // 3. IDENTIDAD DEL AULA FISICA Y ZONA HORARIA
 // -----------------------------------------------------------------------------
 #define ID_AULA_LOCAL 1
-#define VERSION_FIRMWARE "3.1.0-ESP32-LOCAL"
+#define VERSION_FIRMWARE "4.0.0-ESP32-LOCAL"
 
 // Zona horaria de Argentina (UTC-3 = -10800 segundos, sin horario de verano)
 #define DESFASE_GMT_SEG (-3 * 3600)

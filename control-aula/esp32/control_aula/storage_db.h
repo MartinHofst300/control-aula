@@ -41,9 +41,10 @@
 #define MAX_TIPOS 16
 #define MAX_HORARIOS 16
 #define MAX_USUARIOS 20
+#define MAX_PERFILES_IR 16
 #define MAX_REGISTROS 60
 #define MAX_REGISTROS_FLASH 30
-#define MAX_CAPTURAS 12
+#define MAX_CAPTURAS 16
 #define MAX_SESIONES 12
 
 // Ruta del archivo de base de datos dentro de la particion LittleFS
@@ -53,6 +54,27 @@
 // ESTRUCTURAS DE DATOS EN MEMORIA RAM
 // -----------------------------------------------------------------------------
 
+// Representa un perfil de codigos infrarrojos de una marca de aire o proyector
+struct RegistroPerfilIr {
+  int id = 0;
+  String nombre;            // Ej. "BGH / Star (Coolix)", "Samsung Split", "Epson PowerLite"
+  String categoria;         // "aire" o "proyector"
+  String protocolo;         // "COOLIX", "EPSON_NEC", "NEC", "SAMSUNG", "LG", "SONY", "PANASONIC", "MIDEA", "JVC", "RC5", "RC6"
+  int bits = 32;            // Longitud de trama en bits (ej. 24 o 32)
+  bool nativoCoolix = false;// Sintetiza temperatura/modo/ventilador real con IRCoolixAC
+  bool doblePulsoApagar = false; // Envia confirmacion de apagado a los 2000 ms (ej. proyectores)
+  String hexPreambulo = ""; // Preambulo opcional previo (ej. 0x81C00FF0 en Epson)
+  String hexPrender = "";   // Comando encender
+  String hexApagar = "";    // Comando apagar
+  String hexExtra1 = "";    // Aire: Temp +    | Proyector: HDMI 1
+  String hexExtra2 = "";    // Aire: Temp -    | Proyector: HDMI 2
+  String hexExtra3 = "";    // Aire: Modo      | Proyector: VGA
+  String hexExtra4 = "";    // Aire: Ventilador| Proyector: Congelar imagen
+  String hexExtra5 = "";    // Aire: Oscilacion| Proyector: Pantalla en negro
+  String hexVolMas = "";    // Proyector: Subir volumen
+  String hexVolMenos = "";  // Proyector: Bajar volumen
+};
+
 // Representa un aula, laboratorio, taller o espacio fisico administrado
 struct RegistroAula {
   int id = 0;
@@ -60,7 +82,9 @@ struct RegistroAula {
   String tipo = "Aula";
   String ubicacion = "";
   bool activa = true;
-  String marcaAire = "Star (OEM)";
+  int perfilAireId = 1;
+  int perfilProyId = 2;
+  String marcaAire = "BGH / Star";
   String protoAire = "COOLIX";
   String marcaProy = "Epson";
   String protoProy = "EPSON_NEC";
@@ -155,6 +179,10 @@ static int bdSigHorarioId = 1;
 static RegistroUsuario bdUsuarios[MAX_USUARIOS];
 static int bdTotalUsuarios = 0;
 static int bdSigUsuarioId = 5;
+
+static RegistroPerfilIr bdPerfilesIr[MAX_PERFILES_IR];
+static int bdTotalPerfilesIr = 0;
+static int bdSigPerfilIrId = 5;
 
 static RegistroEvento bdEventos[MAX_REGISTROS];
 static int bdTotalEventos = 0;
@@ -340,6 +368,134 @@ inline int buscarIndiceUsuario(int id) {
   return -1;
 }
 
+inline int buscarIndicePerfilIr(int id) {
+  for (int i = 0; i < bdTotalPerfilesIr; i++) {
+    if (bdPerfilesIr[i].id == id)
+      return i;
+  }
+  return -1;
+}
+
+// Convierte una cadena hexadecimal ("0xC1AA09F6" o "C1AA09F6") a entero de 64 bits
+inline bool parsearCodigoHexIr(const String &textoHex, uint64_t &salidaValor) {
+  String limpio = textoHex;
+  limpio.trim();
+  if (limpio.startsWith("0x") || limpio.startsWith("0X")) {
+    limpio = limpio.substring(2);
+  }
+  limpio.trim();
+  if (limpio.length() == 0 || limpio.length() > 16) {
+    return false;
+  }
+  uint64_t acumulador = 0;
+  for (unsigned int i = 0; i < limpio.length(); i++) {
+    char c = limpio.charAt(i);
+    uint8_t digito = 0;
+    if (c >= '0' && c <= '9') digito = c - '0';
+    else if (c >= 'a' && c <= 'f') digito = 10 + (c - 'a');
+    else if (c >= 'A' && c <= 'F') digito = 10 + (c - 'A');
+    else return false;
+    acumulador = (acumulador << 4) | digito;
+  }
+  salidaValor = acumulador;
+  return true;
+}
+
+// Sincroniza los nombres de marca y protocolo de un aula segun sus perfiles IR asignados
+inline void sincronizarHardwareAula(RegistroAula &aula) {
+  int idxAire = buscarIndicePerfilIr(aula.perfilAireId);
+  if (idxAire >= 0 && bdPerfilesIr[idxAire].categoria == "aire") {
+    aula.marcaAire = bdPerfilesIr[idxAire].nombre;
+    aula.protoAire = bdPerfilesIr[idxAire].protocolo;
+  }
+  int idxProy = buscarIndicePerfilIr(aula.perfilProyId);
+  if (idxProy >= 0 && bdPerfilesIr[idxProy].categoria == "proyector") {
+    aula.marcaProy = bdPerfilesIr[idxProy].nombre;
+    aula.protoProy = bdPerfilesIr[idxProy].protocolo;
+  }
+}
+
+// Inicializa los perfiles infrarrojos predeterminados para aire y proyector
+inline void cargarPerfilesIrPorDefecto() {
+  bdTotalPerfilesIr = 0;
+
+  // 1. Aire BGH / Star / Surrey / Midea (Protocolo COOLIX 24 bits con sintesis real)
+  {
+    RegistroPerfilIr &p = bdPerfilesIr[bdTotalPerfilesIr++];
+    p = RegistroPerfilIr();
+    p.id = 1;
+    p.nombre = "BGH / Star";
+    p.categoria = "aire";
+    p.protocolo = "COOLIX";
+    p.bits = 24;
+    p.nativoCoolix = true;
+    p.hexPrender = "0xB23F40";
+    p.hexApagar = "0xB27BE0";
+  }
+
+  // 2. Proyector Epson Serie PowerLite (NEC 32 bits con preambulo y doble pulso)
+  {
+    RegistroPerfilIr &p = bdPerfilesIr[bdTotalPerfilesIr++];
+    p = RegistroPerfilIr();
+    p.id = 2;
+    p.nombre = "Epson PowerLite";
+    p.categoria = "proyector";
+    p.protocolo = "EPSON_NEC";
+    p.bits = 32;
+    p.doblePulsoApagar = true;
+    p.hexPreambulo = "0x81C00FF0";
+    p.hexPrender = "0xC1AA09F6";
+    p.hexApagar = "0xC1AA09F6";
+    p.hexExtra1 = "0xC1AA9B64"; // HDMI 1
+    p.hexExtra2 = "0xC1AA0CF3"; // HDMI 2
+    p.hexExtra3 = "0xC1AAA659"; // VGA
+    p.hexExtra4 = "0xC1AA49B6"; // Congelar
+    p.hexExtra5 = "0xC1AAC936"; // Pantalla en negro / silencio
+    p.hexVolMas = "0xC1AA19E6";
+    p.hexVolMenos = "0xC1AA9966";
+  }
+
+  // 3. Aire Samsung Split (Protocolo SAMSUNG 32 bits)
+  {
+    RegistroPerfilIr &p = bdPerfilesIr[bdTotalPerfilesIr++];
+    p = RegistroPerfilIr();
+    p.id = 3;
+    p.nombre = "Samsung Split";
+    p.categoria = "aire";
+    p.protocolo = "SAMSUNG";
+    p.bits = 32;
+    p.nativoCoolix = false;
+    p.hexPrender = "0xE0E09966";
+    p.hexApagar = "0xE0E019E6";
+    p.hexExtra1 = "0xE0E048B7"; // Temp +
+    p.hexExtra2 = "0xE0E008F7"; // Temp -
+    p.hexExtra3 = "0xE0E0E01F"; // Modo
+  }
+
+  // 4. Proyector BenQ / ViewSonic DLP (Protocolo NEC 32 bits con doble pulso)
+  {
+    RegistroPerfilIr &p = bdPerfilesIr[bdTotalPerfilesIr++];
+    p = RegistroPerfilIr();
+    p.id = 4;
+    p.nombre = "BenQ / ViewSonic";
+    p.categoria = "proyector";
+    p.protocolo = "NEC";
+    p.bits = 32;
+    p.doblePulsoApagar = true;
+    p.hexPrender = "0x000C40BF";
+    p.hexApagar = "0x000C40BF";
+    p.hexExtra1 = "0x000CD02F"; // HDMI 1
+    p.hexExtra2 = "0x000C30CF"; // HDMI 2
+    p.hexExtra3 = "0x000C50AF"; // VGA
+    p.hexExtra4 = "0x000C02FD"; // Congelar
+    p.hexExtra5 = "0x000C28D7"; // Pantalla negra
+    p.hexVolMas = "0x000C827D";
+    p.hexVolMenos = "0x000CA25D";
+  }
+
+  bdSigPerfilIrId = 5;
+}
+
 inline int buscarIndiceUsuarioPorAula(int aulaId) {
   for (int i = 0; i < bdTotalUsuarios; i++) {
     if (bdUsuarios[i].aulaId == aulaId && bdUsuarios[i].rol == "aula")
@@ -489,6 +645,7 @@ inline void cargarDatosPorDefecto() {
   bdTotalHorarios = 0;
   bdTotalUsuarios = 0;
   bdTotalEventos = 0;
+  cargarPerfilesIrPorDefecto();
 
   // Tres espacios iniciales de ejemplo
   {
@@ -525,6 +682,9 @@ inline void cargarDatosPorDefecto() {
     a3.proyFuente = "hdmi2";
     a3.proyVolumen = 40;
     bdSigAulaId = 4;
+    for (int k = 0; k < bdTotalAulas; k++) {
+      sincronizarHardwareAula(bdAulas[k]);
+    }
   }
 
   // Seis categorias de espacio con iconos en espanol
@@ -600,11 +760,12 @@ inline bool guardarBaseDeDatos() {
   if (cbAntesDeEscribirFlash)
     cbAntesDeEscribirFlash();
 
-  CA_DOC_JSON(doc, 24576);
+  CA_DOC_JSON(doc, 32768);
   doc["na"] = bdSigAulaId;
   doc["nt"] = bdSigTipoId;
   doc["nh"] = bdSigHorarioId;
   doc["nu"] = bdSigUsuarioId;
+  doc["np"] = bdSigPerfilIrId;
   doc["nl"] = bdSigEventoId;
 
   JsonArray arrAulas = CA_DEFINIR_ARR(doc, "aulas");
@@ -614,11 +775,35 @@ inline bool guardarBaseDeDatos() {
     obj["n"] = bdAulas[i].nombre;
     obj["t"] = bdAulas[i].tipo;
     obj["ac"] = bdAulas[i].activa ? 1 : 0;
+    obj["pai"] = bdAulas[i].perfilAireId;
+    obj["ppi"] = bdAulas[i].perfilProyId;
     obj["at"] = bdAulas[i].aireTemp;
     obj["am"] = bdAulas[i].aireModo;
     obj["af"] = bdAulas[i].aireVentilador;
     obj["pf"] = bdAulas[i].proyFuente;
     obj["pv"] = bdAulas[i].proyVolumen;
+  }
+
+  JsonArray arrPerfiles = CA_DEFINIR_ARR(doc, "perfiles_ir");
+  for (int i = 0; i < bdTotalPerfilesIr; i++) {
+    JsonObject obj = CA_AGREGAR_OBJ(arrPerfiles);
+    obj["id"] = bdPerfilesIr[i].id;
+    obj["n"] = bdPerfilesIr[i].nombre;
+    obj["cat"] = bdPerfilesIr[i].categoria;
+    obj["pr"] = bdPerfilesIr[i].protocolo;
+    obj["b"] = bdPerfilesIr[i].bits;
+    obj["nc"] = bdPerfilesIr[i].nativoCoolix ? 1 : 0;
+    obj["dp"] = bdPerfilesIr[i].doblePulsoApagar ? 1 : 0;
+    if (bdPerfilesIr[i].hexPreambulo.length() > 0) obj["pre"] = bdPerfilesIr[i].hexPreambulo;
+    if (bdPerfilesIr[i].hexPrender.length() > 0) obj["on"] = bdPerfilesIr[i].hexPrender;
+    if (bdPerfilesIr[i].hexApagar.length() > 0) obj["off"] = bdPerfilesIr[i].hexApagar;
+    if (bdPerfilesIr[i].hexExtra1.length() > 0) obj["e1"] = bdPerfilesIr[i].hexExtra1;
+    if (bdPerfilesIr[i].hexExtra2.length() > 0) obj["e2"] = bdPerfilesIr[i].hexExtra2;
+    if (bdPerfilesIr[i].hexExtra3.length() > 0) obj["e3"] = bdPerfilesIr[i].hexExtra3;
+    if (bdPerfilesIr[i].hexExtra4.length() > 0) obj["e4"] = bdPerfilesIr[i].hexExtra4;
+    if (bdPerfilesIr[i].hexExtra5.length() > 0) obj["e5"] = bdPerfilesIr[i].hexExtra5;
+    if (bdPerfilesIr[i].hexVolMas.length() > 0) obj["vm"] = bdPerfilesIr[i].hexVolMas;
+    if (bdPerfilesIr[i].hexVolMenos.length() > 0) obj["vn"] = bdPerfilesIr[i].hexVolMenos;
   }
 
   JsonArray arrTipos = CA_DEFINIR_ARR(doc, "tipos");
@@ -710,7 +895,7 @@ inline void iniciarBaseDeDatos() {
     return;
   }
 
-  CA_DOC_JSON(doc, 24576);
+  CA_DOC_JSON(doc, 32768);
   DeserializationError errorLectura = deserializeJson(doc, archivo);
   archivo.close();
   if (errorLectura) {
@@ -726,7 +911,36 @@ inline void iniciarBaseDeDatos() {
   bdSigTipoId = doc["nt"] | 7;
   bdSigHorarioId = doc["nh"] | 1;
   bdSigUsuarioId = doc["nu"] | 5;
+  bdSigPerfilIrId = doc["np"] | 5;
   bdSigEventoId = doc["nl"] | 1;
+
+  bdTotalPerfilesIr = 0;
+  for (JsonObject obj : doc["perfiles_ir"].as<JsonArray>()) {
+    if (bdTotalPerfilesIr >= MAX_PERFILES_IR)
+      break;
+    RegistroPerfilIr &p = bdPerfilesIr[bdTotalPerfilesIr++];
+    p = RegistroPerfilIr();
+    p.id = obj["id"] | bdTotalPerfilesIr;
+    p.nombre = obj["n"] | "Perfil IR";
+    p.categoria = obj["cat"] | "aire";
+    p.protocolo = obj["pr"] | "NEC";
+    p.bits = obj["b"] | 32;
+    p.nativoCoolix = (obj["nc"] | 0) == 1;
+    p.doblePulsoApagar = (obj["dp"] | 0) == 1;
+    p.hexPreambulo = obj["pre"] | "";
+    p.hexPrender = obj["on"] | "";
+    p.hexApagar = obj["off"] | "";
+    p.hexExtra1 = obj["e1"] | "";
+    p.hexExtra2 = obj["e2"] | "";
+    p.hexExtra3 = obj["e3"] | "";
+    p.hexExtra4 = obj["e4"] | "";
+    p.hexExtra5 = obj["e5"] | "";
+    p.hexVolMas = obj["vm"] | "";
+    p.hexVolMenos = obj["vn"] | "";
+  }
+  if (bdTotalPerfilesIr == 0) {
+    cargarPerfilesIrPorDefecto();
+  }
 
   bdTotalAulas = 0;
   for (JsonObject obj : doc["aulas"].as<JsonArray>()) {
@@ -737,11 +951,14 @@ inline void iniciarBaseDeDatos() {
     aula.nombre = obj["n"] | "Aula";
     aula.tipo = obj["t"] | "Aula";
     aula.activa = (obj["ac"] | 1) == 1;
+    aula.perfilAireId = obj["pai"] | 1;
+    aula.perfilProyId = obj["ppi"] | 2;
     aula.aireTemp = obj["at"] | 24;
     aula.aireModo = obj["am"] | "frio";
     aula.aireVentilador = obj["af"] | "auto";
     aula.proyFuente = obj["pf"] | "hdmi1";
     aula.proyVolumen = obj["pv"] | 50;
+    sincronizarHardwareAula(aula);
     // Por seguridad electrica al encender el ESP32, los equipos inician
     // apagados
     aula.luces = 0;
