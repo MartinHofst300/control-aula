@@ -467,8 +467,10 @@
         if (sub) {
             sub.textContent = estadoAire.encendido ? formatearTemperatura(24) : 'Apagado';
         }
-        if (btnOn) btnOn.disabled = estadoAire.encendido;
-        if (btnOff) btnOff.disabled = !estadoAire.encendido;
+        // En IR (lazo abierto) ambos botones quedan siempre activos para poder
+        // reenviar la senal si el equipo no la recibio o se opero con el control fisico.
+        if (btnOn) btnOn.disabled = false;
+        if (btnOff) btnOff.disabled = false;
     }
 
     function renderizarVistaProyector() {
@@ -486,9 +488,10 @@
         if (ficha) ficha.classList.toggle('encendido', estadoProy.encendido);
         if (disp) disp.classList.toggle('activo-proy', estadoProy.encendido);
         if (sw) sw.setAttribute('aria-checked', estadoProy.encendido ? 'true' : 'false');
-        if (btnOn) btnOn.disabled = estadoProy.encendido;
-        if (btnOff) btnOff.disabled = !estadoProy.encendido;
-        if (panel) panel.classList.toggle('inactivo', !estadoProy.encendido);
+        // Nunca bloquear encendido/apagado ni controles de proyector en IR
+        if (btnOn) btnOn.disabled = false;
+        if (btnOff) btnOff.disabled = false;
+        if (panel) panel.classList.remove('inactivo');
         if (marcaEl) marcaEl.textContent = estadoProy.marca || 'Epson';
 
         if (sub) {
@@ -617,7 +620,7 @@
                 })
             });
             if (!datos.ok) throw new Error(datos.error);
-            mostrarAviso(estadoAire.encendido ? 'Aire acondicionado encendido' : 'Aire acondicionado apagado');
+            mostrarAviso(estadoAire.encendido ? 'Señal de encendido enviada al aire' : 'Señal de apagado enviada al aire');
         } catch (e) {
             estadoAire.encendido = previo;
             renderizarVistaAire();
@@ -648,6 +651,9 @@
                     avisoPulso.style.display = '';
                     setTimeout(() => consultarEstado(), 2300);
                 }
+                mostrarAviso('Señal de apagado enviada al proyector');
+            } else if (accion === 'prender') {
+                mostrarAviso('Señal de encendido enviada al proyector');
             }
             await consultarEstado();
         } catch (e) {

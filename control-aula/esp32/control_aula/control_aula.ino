@@ -897,6 +897,109 @@ void verificarHorariosAutomaticos() {
 // -----------------------------------------------------------------------------
 // RECEPTOR INFRARROJO KY-022 (LECTURA DE CONTROLES REMOTOS FISICOS)
 // -----------------------------------------------------------------------------
+// Sincronizacion pasiva por escucha IR: si alguien usa el control remoto fisico
+// del aire o proyector dentro del aula y el KY-022 (GPIO 15) recibe ese codigo,
+// actualiza automaticamente el estado del salon local en memoria y en la web.
+void sincronizarEstadoDesdeIrFisico(const String &valorHex) {
+  auto leerHex = [](const String &s) -> uint64_t {
+    uint64_t v = 0;
+    return parsearCodigoHexIr(s, v) ? v : 0;
+  };
+  uint64_t codigoRecibido = leerHex(valorHex);
+  if (codigoRecibido == 0)
+    return;
+
+  int idxAula = buscarIndiceAula(ID_AULA_LOCAL);
+  if (idxAula < 0)
+    return;
+  RegistroAula &aula = bdAulas[idxAula];
+  bool cambio = false;
+  String detalleSync = "";
+
+  // 1. Verificar coincidencia con la marca de Aire Acondicionado asignada
+  int idxAire = buscarIndicePerfilIr(aula.perfilAireId);
+  if (idxAire >= 0) {
+    const RegistroPerfilIr &pAire = bdPerfilesIr[idxAire];
+    uint64_t codOn = leerHex(pAire.hexPrender);
+    uint64_t codOff = leerHex(pAire.hexApagar);
+    if (codOn > 0 && codOn == codOff && codigoRecibido == codOn) {
+      aula.aireEncendido = aula.aireEncendido ? 0 : 1;
+      cambio = true;
+      detalleSync = aula.aireEncendido ? "Aire encendido (control fisico)" : "Aire apagado (control fisico)";
+    } else if (codOn > 0 && codigoRecibido == codOn) {
+      aula.aireEncendido = 1;
+      cambio = true;
+      detalleSync = "Aire encendido (control fisico)";
+    } else if (codOff > 0 && codigoRecibido == codOff) {
+      aula.aireEncendido = 0;
+      cambio = true;
+      detalleSync = "Aire apagado (control fisico)";
+    }
+  }
+
+  // 2. Verificar coincidencia con la marca de Proyector asignada
+  int idxProy = buscarIndicePerfilIr(aula.perfilProyId);
+  if (!cambio && idxProy >= 0) {
+    const RegistroPerfilIr &pProy = bdPerfilesIr[idxProy];
+    uint64_t codOn = leerHex(pProy.hexPrender);
+    uint64_t codOff = leerHex(pProy.hexApagar);
+    uint64_t codH1 = leerHex(pProy.hexExtra1);
+    uint64_t codH2 = leerHex(pProy.hexExtra2);
+    uint64_t codVga = leerHex(pProy.hexExtra3);
+    uint64_t codFreeze = leerHex(pProy.hexExtra4);
+    uint64_t codMute = leerHex(pProy.hexExtra5);
+
+    if (codOn > 0 && codOn == codOff && codigoRecibido == codOn) {
+      aula.proyEncendido = aula.proyEncendido ? 0 : 1;
+      if (!aula.proyEncendido) {
+        aula.proyCongelado = 0;
+        aula.proySilencio = 0;
+      }
+      cambio = true;
+      detalleSync = aula.proyEncendido ? "Proyector encendido (control fisico)" : "Proyector apagado (control fisico)";
+    } else if (codOn > 0 && codigoRecibido == codOn) {
+      aula.proyEncendido = 1;
+      cambio = true;
+      detalleSync = "Proyector encendido (control fisico)";
+    } else if (codOff > 0 && codigoRecibido == codOff) {
+      aula.proyEncendido = 0;
+      aula.proyCongelado = 0;
+      aula.proySilencio = 0;
+      cambio = true;
+      detalleSync = "Proyector apagado (control fisico)";
+    } else if (codH1 > 0 && codigoRecibido == codH1) {
+      aula.proyEncendido = 1;
+      aula.proyFuente = "hdmi1";
+      cambio = true;
+      detalleSync = "Proyector en HDMI 1 (control fisico)";
+    } else if (codH2 > 0 && codigoRecibido == codH2) {
+      aula.proyEncendido = 1;
+      aula.proyFuente = "hdmi2";
+      cambio = true;
+      detalleSync = "Proyector en HDMI 2 (control fisico)";
+    } else if (codVga > 0 && codigoRecibido == codVga) {
+      aula.proyEncendido = 1;
+      aula.proyFuente = "vga";
+      cambio = true;
+      detalleSync = "Proyector en VGA (control fisico)";
+    } else if (codFreeze > 0 && codigoRecibido == codFreeze) {
+      aula.proyCongelado = aula.proyCongelado ? 0 : 1;
+      cambio = true;
+      detalleSync = "Proyector congelar alternado (control fisico)";
+    } else if (codMute > 0 && codigoRecibido == codMute) {
+      aula.proySilencio = aula.proySilencio ? 0 : 1;
+      cambio = true;
+      detalleSync = "Proyector pantalla negra alternada (control fisico)";
+    }
+  }
+
+  if (cambio) {
+    registrarEventoLocal("ir_fisico", "SYNC_IR_FISICO", detalleSync, aula.id);
+    guardarBaseDeDatos();
+    Serial.printf("[SYNC KY-022] Estado actualizado automaticamente: %s\n", detalleSync.c_str());
+  }
+}
+
 void verificarCapturaIr() {
   if (!receptorIR.decode(&resultadosIR))
     return;
@@ -925,6 +1028,7 @@ void verificarCapturaIr() {
   Serial.printf("[KY-022] Capturado -> Protocolo: %s | HEX: %s | Bits: %d\n",
                 protocolo.c_str(), valorHex.c_str(), bits);
   registrarCapturaIRLocal(protocolo, valorHex, bits);
+  sincronizarEstadoDesdeIrFisico(valorHex);
 }
 
 // -----------------------------------------------------------------------------

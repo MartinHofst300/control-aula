@@ -262,7 +262,7 @@
                                     <i class="icono ico-encendido"></i>
                                     <span>ENCENDER</span>
                                 </button>
-                                <button type="button" id="botonAireApagar" class="remoto-tecla-redonda tecla-redonda-off" disabled>
+                                <button type="button" id="botonAireApagar" class="remoto-tecla-redonda tecla-redonda-off">
                                     <i class="icono ico-detener"></i>
                                     <span>APAGAR</span>
                                 </button>
@@ -282,7 +282,7 @@
                                     <i class="icono ico-encendido"></i>
                                     <span>ENCENDER</span>
                                 </button>
-                                <button type="button" id="botonProyApagar" class="remoto-tecla remoto-tecla-off" disabled>
+                                <button type="button" id="botonProyApagar" class="remoto-tecla remoto-tecla-off">
                                     <i class="icono ico-detener"></i>
                                     <span>APAGAR</span>
                                 </button>
@@ -292,7 +292,7 @@
                                 Confirmando apagado del proyector...
                             </div>
 
-                            <div id="cuerpoControlesProy" class="remoto-teclado-proy inactivo">
+                            <div id="cuerpoControlesProy" class="remoto-teclado-proy">
                                 <div class="remoto-subgrupo">
                                     <span class="remoto-etiqueta-grupo">FUENTE</span>
                                     <div class="remoto-fila-3" role="group" aria-label="Entrada de video">

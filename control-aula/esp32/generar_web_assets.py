@@ -529,7 +529,7 @@ def convertir_a_arreglo_c(nombre: str, datos: bytes, comprimir: bool = True):
     return bloque, len(datos), len(contenido_final)
 
 # Codigo del Service Worker para cachear recursos estaticos en el navegador (PWA)
-CODIGO_SW_JS = r"""const NOMBRE_CACHE='control-aula-esp32-v20';
+CODIGO_SW_JS = r"""const NOMBRE_CACHE='control-aula-esp32-v21';
 const RECURSOS_ESTATICOS=['/assets/css/estilos.css','/assets/js/panel.js','/assets/icons/icon-192.png','/assets/icons/icon-512.png','/assets/icons/icon.svg','/manifest.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(NOMBRE_CACHE).then(c=>c.addAll(RECURSOS_ESTATICOS)).catch(()=>{}));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==NOMBRE_CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
