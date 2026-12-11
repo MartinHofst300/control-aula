@@ -194,6 +194,25 @@
 
     document.getElementById('botonVolverEspacios')?.addEventListener('click', () => cambiarVista('vista-espacios'));
 
+    // Selector de equipo dentro del Control Remoto (Luces / Aire / Proyector)
+    function cambiarModoRemoto(modo) {
+        document.querySelectorAll('.remoto-modo-btn').forEach(b => {
+            const act = (b.dataset.modoRemoto === modo);
+            b.classList.toggle('activo', act);
+            b.setAttribute('aria-selected', act ? 'true' : 'false');
+        });
+        document.querySelectorAll('.remoto-panel-equipo').forEach(p => {
+            p.classList.toggle('activo', p.dataset.panelRemoto === modo);
+        });
+    }
+
+    document.querySelectorAll('[data-modo-remoto]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            emitirTono(720, 30);
+            cambiarModoRemoto(btn.dataset.modoRemoto);
+        });
+    });
+
     // Subvistas dentro de Sistema (Registro / Administradores / Red ESP32)
     document.querySelectorAll('[data-subvista-sis]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -213,6 +232,7 @@
         if (!m) return;
         m.classList.add('abierto');
         m.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('modal-abierto');
     }
 
     function cerrarModal(idModal) {
@@ -221,6 +241,9 @@
         m.classList.remove('abierto');
         m.setAttribute('aria-hidden', 'true');
         if (idModal === 'modalPerfilIr') detenerEscuchaIr();
+        if (!document.querySelector('.modal-fondo.abierto')) {
+            document.body.classList.remove('modal-abierto');
+        }
     }
 
     document.querySelectorAll('[data-cerrar-modal]').forEach(btn => {
@@ -393,18 +416,32 @@
     // ------------------------------------------------------------------------
     // 5. RENDERIZADO Y CONTROL EN TIEMPO REAL DEL AULA (#vista-aula)
     // ------------------------------------------------------------------------
+    function parpadearLedRemoto() {
+        const led = document.getElementById('ledEmisorRemoto');
+        if (!led) return;
+        led.classList.add('transmitiendo');
+        clearTimeout(parpadearLedRemoto._t);
+        parpadearLedRemoto._t = setTimeout(() => led.classList.remove('transmitiendo'), 280);
+    }
+
     function renderizarVistaLuces() {
         const ficha = document.getElementById('tarjetaLuces');
         const sw = document.getElementById('interruptorLuces');
+        const btnOn = document.getElementById('botonLucesEncender');
+        const btnOff = document.getElementById('botonLucesApagar');
         const sub = document.getElementById('estadoTextoLuces');
+        const disp = document.getElementById('dispEstadoLuz');
         const acc = document.getElementById('accionTextoLuces');
         const ico = document.querySelector('#iconoLuces i');
         const enc = Boolean(estadoLucesActual);
 
         if (ficha) ficha.classList.toggle('encendido', enc);
+        if (disp) disp.classList.toggle('activo-luz', enc);
         if (sw) sw.setAttribute('aria-checked', enc ? 'true' : 'false');
+        if (btnOn) btnOn.disabled = enc;
+        if (btnOff) btnOff.disabled = !enc;
         if (sub) sub.textContent = enc ? 'Encendida' : 'Apagada';
-        if (acc) acc.textContent = enc ? 'Luminarias activas · Tocar para apagar' : 'Tocar para encender luminarias';
+        if (acc) acc.textContent = enc ? 'Apagar luces' : 'Encender luces';
         if (ico) {
             ico.removeAttribute('data-icono-listo');
             ico.className = 'icono ' + (enc ? 'ico-lampara-llena' : 'ico-lampara');
@@ -415,6 +452,7 @@
     function renderizarVistaAire() {
         const ficha = document.getElementById('tarjetaAire');
         const sub = document.getElementById('subtituloEstadoAire');
+        const disp = document.getElementById('dispEstadoAire');
         const marcaEl = document.getElementById('textoEquipoAire');
         const btnOn = document.getElementById('botonAireEncender');
         const btnOff = document.getElementById('botonAireApagar');
@@ -424,9 +462,10 @@
             ficha.classList.add('modo-frio');
             ficha.classList.remove('modo-calor');
         }
+        if (disp) disp.classList.toggle('activo-aire', estadoAire.encendido);
         if (marcaEl) marcaEl.textContent = estadoAire.marca || 'BGH / Star';
         if (sub) {
-            sub.textContent = estadoAire.encendido ? ('Encendido · ' + formatearTemperatura(24)) : 'Apagado';
+            sub.textContent = estadoAire.encendido ? formatearTemperatura(24) : 'Apagado';
         }
         if (btnOn) btnOn.disabled = estadoAire.encendido;
         if (btnOff) btnOff.disabled = !estadoAire.encendido;
@@ -435,14 +474,20 @@
     function renderizarVistaProyector() {
         const ficha = document.getElementById('tarjetaProyector');
         const sw = document.getElementById('interruptorProyector');
+        const btnOn = document.getElementById('botonProyEncender');
+        const btnOff = document.getElementById('botonProyApagar');
         const panel = document.getElementById('cuerpoControlesProy');
         const sub = document.getElementById('subtituloEstadoProy');
+        const disp = document.getElementById('dispEstadoProy');
         const marcaEl = document.getElementById('textoEquipoProy');
         const btnFreeze = document.getElementById('botonProyCongelar');
         const btnMute = document.getElementById('botonProySilenciarPantalla');
 
         if (ficha) ficha.classList.toggle('encendido', estadoProy.encendido);
+        if (disp) disp.classList.toggle('activo-proy', estadoProy.encendido);
         if (sw) sw.setAttribute('aria-checked', estadoProy.encendido ? 'true' : 'false');
+        if (btnOn) btnOn.disabled = estadoProy.encendido;
+        if (btnOff) btnOff.disabled = !estadoProy.encendido;
         if (panel) panel.classList.toggle('inactivo', !estadoProy.encendido);
         if (marcaEl) marcaEl.textContent = estadoProy.marca || 'Epson';
 
@@ -452,9 +497,9 @@
             } else {
                 const extras = [];
                 extras.push(estadoProy.fuente.toUpperCase());
-                if (estadoProy.congelado) extras.push('Congelado');
-                if (estadoProy.silencio) extras.push('Pantalla negra');
-                sub.textContent = 'Encendido · ' + extras.join(' · ');
+                if (estadoProy.congelado) extras.push('Pausa');
+                if (estadoProy.silencio) extras.push('Negro');
+                sub.textContent = extras.join(' · ');
             }
         }
 
@@ -525,6 +570,7 @@
         const previo = estadoLucesActual;
         estadoLucesActual = nuevoEstado ? 1 : 0;
         renderizarVistaLuces();
+        parpadearLedRemoto();
         emitirTono(estadoLucesActual ? 880 : 620, 45);
 
         try {
@@ -543,6 +589,8 @@
 
     document.getElementById('interruptorLuces')?.addEventListener('click', () => cambiarLuces(estadoLucesActual ? 0 : 1));
     document.getElementById('botonSuperficieLuces')?.addEventListener('click', () => cambiarLuces(estadoLucesActual ? 0 : 1));
+    document.getElementById('botonLucesEncender')?.addEventListener('click', () => cambiarLuces(1));
+    document.getElementById('botonLucesApagar')?.addEventListener('click', () => cambiarLuces(0));
 
     // Accion 2: Climatizacion (Encender / Apagar con 24C fijo por norma escolar)
     async function enviarComandoAire(accion) {
@@ -552,6 +600,7 @@
         estadoAire.modo = 'frio';
         estadoAire.fan = 'auto';
         renderizarVistaAire();
+        parpadearLedRemoto();
         emitirTono(accion === 'apagar' ? 580 : 840, 40);
 
         try {
@@ -581,6 +630,7 @@
 
     // Accion 3: Proyector
     async function enviarComandoProyector(accion, extra = {}) {
+        parpadearLedRemoto();
         emitirTono(accion === 'apagar' ? 560 : 850, 45);
         try {
             const datos = await peticionJson('api/proyector.php', {
@@ -605,20 +655,23 @@
         }
     }
 
-    document.getElementById('interruptorProyector')?.addEventListener('click', async () => {
-        if (estadoProy.encendido) {
-            const ok = await pedirConfirmacion({
-                titulo: 'Apagar proyector',
-                mensaje: '¿Seguro que querés apagar el proyector de este salón?',
-                textoConfirmar: 'Apagar',
-                peligro: true
-            });
-            if (!ok) return;
-            enviarComandoProyector('apagar');
-        } else {
-            enviarComandoProyector('prender');
-        }
+    async function solicitarApagarProyector() {
+        const ok = await pedirConfirmacion({
+            titulo: 'Apagar proyector',
+            mensaje: '¿Seguro que querés apagar el proyector de este salón?',
+            textoConfirmar: 'Apagar',
+            peligro: true
+        });
+        if (!ok) return;
+        enviarComandoProyector('apagar');
+    }
+
+    document.getElementById('interruptorProyector')?.addEventListener('click', () => {
+        if (estadoProy.encendido) solicitarApagarProyector();
+        else enviarComandoProyector('prender');
     });
+    document.getElementById('botonProyEncender')?.addEventListener('click', () => enviarComandoProyector('prender'));
+    document.getElementById('botonProyApagar')?.addEventListener('click', solicitarApagarProyector);
     document.querySelectorAll('[data-proy-fuente]').forEach(btn => {
         btn.addEventListener('click', () => enviarComandoProyector(btn.dataset.proyFuente));
     });
@@ -839,13 +892,13 @@
                     <span class="pildora-mini ${proyEnc ? 'activa-proy' : ''}">Proyector: ${proyEnc ? 'Encendido' : 'Apagado'}</span>
                 </div>
                 <div class="espacio-acciones">
-                    <button type="button" class="boton boton-primario boton-chico btn-operar-espacio">Entrar al salón</button>
+                    <button type="button" class="boton boton-primario boton-chico btn-operar-espacio">Entrar al aula</button>
                     <button type="button" class="boton boton-sutil boton-chico btn-apagar-espacio">Apagar todo</button>
                     <button type="button" class="boton boton-sutil boton-chico btn-editar-espacio">Editar</button>
                 </div>
             `;
 
-            card.querySelector('.btn-operar-espacio')?.addEventListener('click', () => {
+            const entrarAlSalon = () => {
                 aulaActualId = a.id;
                 const selCab = document.getElementById('selectorAulaCabecera');
                 if (selCab) selCab.value = String(a.id);
@@ -853,9 +906,20 @@
                 if (titSalon) titSalon.textContent = a.nombre;
                 consultarEstado();
                 cambiarVista('vista-aula');
+            };
+
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                entrarAlSalon();
             });
 
-            card.querySelector('.btn-apagar-espacio')?.addEventListener('click', async () => {
+            card.querySelector('.btn-operar-espacio')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                entrarAlSalon();
+            });
+
+            card.querySelector('.btn-apagar-espacio')?.addEventListener('click', async (e) => {
+                e.stopPropagation();
                 const ok = await pedirConfirmacion({
                     titulo: `Apagar ${a.nombre}`,
                     mensaje: 'Se van a apagar las luces, el aire acondicionado y el proyector de este salón.',
@@ -872,7 +936,10 @@
                 if (a.id === aulaActualId) consultarEstado();
             });
 
-            card.querySelector('.btn-editar-espacio')?.addEventListener('click', () => abrirEditorEspacio(a));
+            card.querySelector('.btn-editar-espacio')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                abrirEditorEspacio(a);
+            });
 
             cont.appendChild(card);
         });

@@ -105,6 +105,7 @@ unsigned long ultimaVigilanciaApMs = 0;
 // -----------------------------------------------------------------------------
 void configurarServidorWeb();
 void iniciarPuntoAccesoBlindado();
+void iniciarRedWifiInteligente();
 void vigilarWifiCliente();
 void actualizarLedEstado();
 void verificarHorariosAutomaticos();
@@ -651,9 +652,10 @@ void setup() {
   configurarZonaHorariaAR();
   iniciarBaseDeDatos();
 
-  // 4. Iniciar Punto de Acceso Wi-Fi dedicado y blindado (canal fijo, sin ahorro
-  //    de energia de modem ni escaneo de fondo que desconecte telefonos)
-  iniciarPuntoAccesoBlindado();
+  // 4. Iniciar red Wi-Fi inteligente: intenta una sola vez al arrancar conectarse
+  //    a alguna red conocida de config.h (en el mismo canal del router) y luego
+  //    mantiene ControlAula fijo sin volver a escanear en segundo plano
+  iniciarRedWifiInteligente();
 
   // 5. Iniciar servicio mDNS para acceder por http://controlaula.local
   if (MDNS.begin(NOMBRE_MDNS)) {
@@ -731,6 +733,87 @@ void iniciarPuntoAccesoBlindado() {
   Serial.println(ipAp);
   Serial.println(
       F("------------------------------------------------------------"));
+}
+
+// Intento unico al arrancar: busca una sola vez las redes conocidas de config.h
+// antes de que se conecten celulares. Si encuentra una (casa o escuela), se
+// conecta y levanta ControlAula en el mismo canal del router; si no, queda en
+// modo AP puro en canal fijo sin volver a escanear jamas en loop().
+void iniciarRedWifiInteligente() {
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(false);
+  WiFi.disconnect(true, true);
+  delay(60);
+
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
+  WiFi.setTxPower(WIFI_POWER_17dBm);
+
+  Serial.println(F("[WIFI] Buscando redes conocidas (intento unico al arrancar)..."));
+  int encontradas = WiFi.scanNetworks(false, false, false, 180);
+  int mejorIdx = -1;
+  int mejorRssi = -999;
+  int canalRouter = CANAL_WIFI_AP;
+
+  for (int i = 0; i < encontradas; i++) {
+    String ssid = WiFi.SSID(i);
+    int rssi = WiFi.RSSI(i);
+    for (int j = 0; j < TOTAL_REDES_WIFI; j++) {
+      if (ssid.equals(REDES_WIFI[j].nombre) && rssi > mejorRssi) {
+        mejorRssi = rssi;
+        mejorIdx = j;
+        canalRouter = WiFi.channel(i);
+      }
+    }
+  }
+  WiFi.scanDelete();
+
+  if (mejorIdx >= 0) {
+    Serial.printf("[WIFI] Red conocida detectada: %s (Canal %d, RSSI %d dBm). Conectando...\n",
+                  REDES_WIFI[mejorIdx].nombre, canalRouter, mejorRssi);
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.setSleep(false);
+    WiFi.begin(REDES_WIFI[mejorIdx].nombre, REDES_WIFI[mejorIdx].clave);
+
+    unsigned long inicio = millis();
+    while (WiFi.status() != WL_CONNECTED && (millis() - inicio < 5500)) {
+      delay(150);
+    }
+
+    if (WiFi.status() == WL_CONNECTED) {
+      int canalFinal = WiFi.channel();
+      if (canalFinal < 1 || canalFinal > 13) canalFinal = canalRouter;
+
+      IPAddress ipLocal(192, 168, 4, 1);
+      IPAddress puertaEnlace(192, 168, 4, 1);
+      IPAddress mascaraRed(255, 255, 255, 0);
+      WiFi.softAPConfig(ipLocal, puertaEnlace, mascaraRed);
+      WiFi.softAP(RED_AP_NOMBRE, RED_AP_CLAVE, canalFinal, 0, MAX_CLIENTES_AP);
+      delay(120);
+      WiFi.setTxPower(WIFI_POWER_17dBm);
+
+      IPAddress ipAp = WiFi.softAPIP();
+      dnsPortal.stop();
+      dnsPortal.start(53, "*", ipAp);
+
+      configTime(DESFASE_GMT_SEG, DESFASE_VERANO_SEG, "pool.ntp.org",
+                 "time.nist.gov");
+      ntpIniciado = true;
+
+      Serial.println(F("------------------------------------------------------------"));
+      Serial.printf("[RED DUAL ESTABLE] Router: %s | IP PC/Red: http://%s\n",
+                    REDES_WIFI[mejorIdx].nombre, WiFi.localIP().toString().c_str());
+      Serial.printf("[RED DUAL ESTABLE] AP propio: %s (Clave: %s) | Canal %d | http://%s\n",
+                    RED_AP_NOMBRE, RED_AP_CLAVE, canalFinal, ipAp.toString().c_str());
+      Serial.println(F("------------------------------------------------------------"));
+      return;
+    }
+    Serial.println(F("[WIFI] No se pudo completar la conexion al router. Usando modo AP puro."));
+  } else {
+    Serial.println(F("[WIFI] Sin redes conocidas cerca. Iniciando modo AP puro."));
+  }
+
+  iniciarPuntoAccesoBlindado();
 }
 
 // Perro guardian del Punto de Acceso: verifica que el AP permanezca siempre

@@ -1656,10 +1656,7 @@ body {
 .tabla-comandos-ir {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    max-height: 300px;
-    overflow-y: auto;
-    padding-right: 4px;
+    gap: 8px;
 }
 
 .fila-comando-ir {
@@ -2032,6 +2029,11 @@ body {
 /* ==========================================================================
    10. MODALES Y AVISOS FLOTANTES (TOASTS)
    ========================================================================== */
+body.modal-abierto {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
 .modal-fondo {
     position: fixed;
     inset: 0;
@@ -2042,6 +2044,7 @@ body {
     align-items: center;
     justify-content: center;
     padding: 16px;
+    overscroll-behavior: contain;
 }
 
 .modal-fondo.abierto {
@@ -2051,14 +2054,15 @@ body {
 .modal-caja {
     width: 100%;
     max-width: 480px;
-    max-height: 90vh;
-    overflow-y: auto;
+    max-height: 88dvh;
+    overflow: hidden;
     background: var(--fondo-tarjeta);
     border: 1px solid var(--borde-sutil);
     border-radius: var(--radio-grande);
     box-shadow: var(--sombra-elevada);
     display: flex;
     flex-direction: column;
+    overscroll-behavior: contain;
 }
 
 .modal-caja.modal-ancho {
@@ -2072,6 +2076,7 @@ body {
     }
     .modal-caja {
         max-width: 100%;
+        max-height: 90dvh;
         border-radius: 20px 20px 0 0;
         padding-bottom: env(safe-area-inset-bottom, 0px);
     }
@@ -2083,6 +2088,7 @@ body {
     justify-content: space-between;
     padding: 16px 20px;
     border-bottom: 1px solid var(--borde-sutil);
+    flex-shrink: 0;
 }
 
 .modal-encabezado h3 {
@@ -2093,6 +2099,11 @@ body {
 
 .modal-cuerpo {
     padding: 18px 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    flex: 1 1 auto;
 }
 
 .modal-acciones {
@@ -2197,4 +2208,521 @@ body {
 .aviso-flotante.exito {
     background: var(--color-exito);
     color: #fff;
+}
+
+/* ==========================================================================
+   11. DISENO REALISTA TIPO CONTROL REMOTO FISICO (#vista-aula)
+   ========================================================================== */
+.remoto-barra-volver {
+    max-width: 344px;
+    margin: 0 auto 12px;
+    display: flex;
+    justify-content: flex-start;
+}
+
+.remoto-carcasa {
+    max-width: 344px;
+    margin: 0 auto;
+    padding: 14px 20px 18px;
+    border-radius: 40px;
+    background: linear-gradient(180deg, #273142 0%, #171e2b 52%, #111622 100%);
+    color: #f1f5f9;
+    border: 2px solid #374459;
+    box-shadow:
+        0 24px 50px rgba(2, 6, 23, 0.42),
+        0 4px 0 #0b101a,
+        inset 0 2px 1px rgba(255, 255, 255, 0.14),
+        inset 0 -8px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* Ventana IR superior + LED rojo transmisor */
+.remoto-emisor-top {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.remoto-ventana-ir {
+    width: 44px;
+    height: 7px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #1b0a0e, #3f0e16, #1b0a0e);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+.remoto-led-ir {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #334155;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+    transition: background-color 0.1s, box-shadow 0.1s;
+}
+
+.remoto-led-ir.transmitiendo {
+    background: #ff3b30;
+    box-shadow: 0 0 12px 4px rgba(255, 59, 48, 0.8);
+}
+
+/* Pantalla LCD digital retroiluminada */
+.remoto-pantalla {
+    background: linear-gradient(180deg, #0b1922 0%, #09131a 100%);
+    color: #bae6fd;
+    border-radius: 16px;
+    padding: 12px 13px;
+    margin-bottom: 16px;
+    border: 2px solid #060b10;
+    box-shadow:
+        inset 0 4px 12px rgba(0, 0, 0, 0.7),
+        0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.remoto-pantalla-cabecera {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    margin-bottom: 9px;
+    border-bottom: 1px solid rgba(125, 211, 252, 0.16);
+}
+
+.remoto-pantalla-etiqueta {
+    font-family: var(--fuente-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #38bdf8;
+    opacity: 0.85;
+}
+
+.remoto-pantalla-salon {
+    margin: 0;
+    font-family: var(--fuente-mono);
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #e0f2fe;
+    letter-spacing: 0.02em;
+}
+
+.remoto-pantalla-estados {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.remoto-disp-item {
+    cursor: pointer;
+    font-family: var(--fuente-mono);
+    width: 100%;
+    background: rgba(56, 189, 248, 0.06);
+    border: 1px solid rgba(56, 189, 248, 0.16);
+    border-radius: 8px;
+    padding: 6px 4px;
+    text-align: center;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+
+.remoto-disp-item:hover {
+    background: rgba(56, 189, 248, 0.14);
+}
+
+.remoto-disp-item span {
+    display: block;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    color: #7dd3fc;
+    opacity: 0.72;
+}
+
+.remoto-disp-item strong {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #94a3b8;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.remoto-disp-item.activo-luz {
+    background: rgba(245, 158, 11, 0.18);
+    border-color: rgba(251, 191, 36, 0.65);
+}
+.remoto-disp-item.activo-luz strong { color: #fde68a; }
+
+.remoto-disp-item.activo-aire {
+    background: rgba(14, 165, 233, 0.22);
+    border-color: rgba(56, 189, 248, 0.7);
+}
+.remoto-disp-item.activo-aire strong { color: #bae6fd; }
+
+.remoto-disp-item.activo-proy {
+    background: rgba(99, 102, 241, 0.24);
+    border-color: rgba(129, 140, 248, 0.7);
+}
+.remoto-disp-item.activo-proy strong { color: #e0e7ff; }
+
+/* Teclas fisicas selectoras de equipo con LED arriba */
+.remoto-selector-modo {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.remoto-modo-btn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 9px 6px 8px;
+    border-radius: 14px;
+    border: 1px solid #3c4a61;
+    background: linear-gradient(180deg, #2d384b 0%, #1f2837 100%);
+    color: #94a3b8;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    box-shadow:
+        0 4px 0 #0d131d,
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: transform 0.08s, box-shadow 0.08s, color 0.15s, border-color 0.15s;
+}
+
+.remoto-modo-btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #0d131d;
+}
+
+.remoto-modo-led {
+    width: 14px;
+    height: 3px;
+    border-radius: 999px;
+    background: #475569;
+    margin-bottom: 2px;
+    transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.remoto-modo-btn .icono,
+.remoto-modo-btn svg {
+    font-size: 1.05rem;
+}
+
+.remoto-modo-btn.activo {
+    color: #ffffff;
+    border-color: #64748b;
+    background: linear-gradient(180deg, #37455c 0%, #253042 100%);
+}
+
+.remoto-modo-btn[data-modo-remoto="luces"].activo .remoto-modo-led {
+    background: #fbbf24;
+    box-shadow: 0 0 8px 1px rgba(251, 191, 36, 0.85);
+}
+
+.remoto-modo-btn[data-modo-remoto="aire"].activo .remoto-modo-led {
+    background: #38bdf8;
+    box-shadow: 0 0 8px 1px rgba(56, 189, 248, 0.85);
+}
+
+.remoto-modo-btn[data-modo-remoto="proyector"].activo .remoto-modo-led {
+    background: #818cf8;
+    box-shadow: 0 0 8px 1px rgba(129, 140, 248, 0.85);
+}
+
+/* Panel activo dentro del control */
+.remoto-panel-equipo {
+    display: none;
+    padding: 4px 0 6px;
+}
+
+.remoto-panel-equipo.activo {
+    display: block;
+    animation: aparecerSuave 0.14s ease-out;
+}
+
+.remoto-etiqueta-equipo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-bottom: 16px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #94a3b8;
+}
+
+.remoto-zona-ico {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+}
+
+.remoto-zona-luces.encendido .remoto-zona-ico { background: var(--ambar-luz); color: #fff; }
+.remoto-zona-aire.encendido .remoto-zona-ico { background: var(--celeste-frio); color: #fff; }
+.remoto-zona-proy.encendido .remoto-zona-ico { background: var(--indigo-av); color: #fff; }
+
+.remoto-marca-badge {
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    letter-spacing: 0.03em;
+}
+
+/* Botones redondos grandes estilo control remoto real (Luz y Aire) */
+.remoto-par-redondos {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin: 14px 0 18px;
+}
+
+.remoto-tecla-redonda {
+    width: 112px;
+    height: 112px;
+    border-radius: 50%;
+    border: 2px solid #3c4a61;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fff;
+    box-shadow:
+        0 7px 0 #0b1019,
+        0 12px 22px rgba(0, 0, 0, 0.45),
+        inset 0 2px 2px rgba(255, 255, 255, 0.26);
+    transition: transform 0.08s, box-shadow 0.08s, opacity 0.15s, filter 0.15s;
+}
+
+.remoto-tecla-redonda .icono,
+.remoto-tecla-redonda svg {
+    font-size: 1.7rem;
+}
+
+.tecla-redonda-on {
+    background: radial-gradient(circle at 35% 28%, #3b82f6 0%, #1d4ed8 72%, #1e3a8a 100%);
+    border-color: #60a5fa;
+}
+
+.tecla-redonda-off {
+    background: radial-gradient(circle at 35% 28%, #ef4444 0%, #b91c1c 72%, #7f1d1d 100%);
+    border-color: #f87171;
+}
+
+.remoto-tecla-redonda:active:not(:disabled) {
+    transform: translateY(5px);
+    box-shadow: 0 2px 0 #0b1019, inset 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.remoto-tecla-redonda:disabled {
+    opacity: 0.34;
+    filter: grayscale(0.45);
+    cursor: not-allowed;
+    box-shadow: 0 2px 0 #0b1019;
+    transform: translateY(4px);
+}
+
+/* Teclas de goma tactiles para Proyector */
+.remoto-par-teclas {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+
+.remoto-tecla {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 9px 10px;
+    border-radius: 999px;
+    border: 1px solid #3c4a61;
+    background: linear-gradient(180deg, #323e54 0%, #222c3d 100%);
+    color: #e2e8f0;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    box-shadow:
+        0 4px 0 #0c111b,
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 0.08s, box-shadow 0.08s, opacity 0.15s;
+}
+
+.remoto-tecla:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #0c111b;
+}
+
+.remoto-tecla:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: 0 1px 0 #0c111b;
+    transform: translateY(3px);
+}
+
+.remoto-tecla-on {
+    background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+    border-color: #60a5fa;
+    color: #fff;
+}
+
+.remoto-tecla-off {
+    background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+    border-color: #f87171;
+    color: #fff;
+}
+
+.remoto-tecla-goma {
+    min-height: 38px;
+    font-size: 0.72rem;
+    border-radius: 12px;
+}
+
+.remoto-tecla-goma.activo {
+    background: linear-gradient(180deg, #6366f1 0%, #4338ca 100%);
+    border-color: #a5b4fc;
+    color: #fff;
+}
+
+.remoto-teclado-proy {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: opacity 0.2s;
+}
+
+.remoto-teclado-proy.inactivo {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.remoto-subgrupo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.remoto-etiqueta-grupo {
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: #64748b;
+    text-align: center;
+}
+
+.remoto-fila-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+/* Balancin fisico de volumen estilo control remoto */
+.remoto-balancin-fisico {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    align-items: center;
+    padding: 4px;
+    border-radius: 999px;
+    background: #101622;
+    border: 1px solid #2c384e;
+    box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.65);
+    gap: 4px;
+}
+
+.remoto-vol-extremo,
+.remoto-vol-centro {
+    height: 44px;
+    border: 1px solid #3c4a61;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #323e54 0%, #222c3d 100%);
+    color: #f8fafc;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    box-shadow: 0 3px 0 #0a0f18, inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 0.08s, box-shadow 0.08s;
+}
+
+.remoto-vol-extremo {
+    font-size: 1.15rem;
+}
+
+.remoto-vol-centro {
+    color: #cbd5e1;
+}
+
+.remoto-vol-extremo:active,
+.remoto-vol-centro:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #0a0f18;
+}
+
+.remoto-chip-gestos {
+    margin-top: 4px;
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px dashed rgba(148, 163, 184, 0.28);
+    background: rgba(255, 255, 255, 0.03);
+    color: #94a3b8;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.remoto-chip-gestos:hover {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.remoto-pie-grabado {
+    margin-top: 16px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    text-align: center;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.28em;
+    color: rgba(148, 163, 184, 0.35);
+    user-select: none;
+}
+
+.tarjeta-espacio-item {
+    cursor: pointer;
+    transition: transform 0.14s, border-color 0.16s, box-shadow 0.16s;
+}
+
+.tarjeta-espacio-item:hover {
+    border-color: var(--color-primario);
+    transform: translateY(-2px);
 }

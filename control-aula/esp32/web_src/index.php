@@ -163,98 +163,128 @@
             <main class="area-trabajo">
 
                 <!-- =======================================================
-                     VISTA 1: CONTROL DEL AULA (DOCENTES Y ADMIN)
+                     VISTA 1: CONTROL REMOTO DEL AULA (DOCENTES Y ADMIN)
                      ======================================================= -->
-                <section id="vista-aula" class="vista-app activa" aria-label="Control del aula">
+                <section id="vista-aula" class="vista-app activa" aria-label="Control remoto del aula">
 
-                    <!-- Encabezado del salon activo con boton volver para Admin -->
-                    <div class="cabecera-salon-activo">
-                        <div>
-                            <h2 id="tituloSalonActivo" class="vista-titulo">Aula 101</h2>
-                            <p class="vista-descripcion">Control de iluminación, aire acondicionado y proyector.</p>
-                        </div>
-                        <button type="button" id="botonVolverEspacios" class="boton boton-sutil solo-admin" style="display:none;">
+                    <!-- Barra superior compacta solo para Admin (volver a Espacios) -->
+                    <div class="remoto-barra-volver solo-admin" style="display:none;">
+                        <button type="button" id="botonVolverEspacios" class="boton boton-sutil boton-chico">
                             <i class="icono ico-edificio"></i>
-                            <span>Ver todos los espacios</span>
+                            <span>Volver a todos los espacios</span>
                         </button>
                     </div>
 
-                    <!-- Control individual por equipo -->
-                    <div class="bento-equipos">
+                    <!-- Carcasa fisica realista de Control Remoto Universal -->
+                    <div class="remoto-carcasa">
 
-                        <!-- 1. ILUMINACION -->
-                        <article id="tarjetaLuces" class="ficha-equipo ficha-luces">
-                            <div class="equipo-encabezado">
-                                <div class="equipo-identidad">
-                                    <div id="iconoLuces" class="equipo-icono">
-                                        <i class="icono ico-lampara"></i>
-                                    </div>
-                                    <div>
-                                        <h2 class="equipo-titulo">Luces</h2>
-                                        <span id="estadoTextoLuces" class="equipo-subestado">Apagadas</span>
-                                    </div>
-                                </div>
-                                <button type="button" id="interruptorLuces" class="interruptor-estado" role="switch" aria-checked="false" aria-label="Encender o apagar luces">
-                                    <span class="interruptor-pulgar"></span>
+                        <!-- Ventana infrarroja superior + LED emisor -->
+                        <div class="remoto-emisor-top" aria-hidden="true">
+                            <span class="remoto-ventana-ir"></span>
+                            <span id="ledEmisorRemoto" class="remoto-led-ir"></span>
+                        </div>
+
+                        <!-- Pantalla LCD digital retroiluminada -->
+                        <div class="remoto-pantalla">
+                            <div class="remoto-pantalla-cabecera">
+                                <span class="remoto-pantalla-etiqueta">SALÓN</span>
+                                <h2 id="tituloSalonActivo" class="remoto-pantalla-salon">Aula 101</h2>
+                            </div>
+                            <div class="remoto-pantalla-estados">
+                                <button type="button" id="dispEstadoLuz" class="remoto-disp-item" data-modo-remoto="luces">
+                                    <span>LUZ</span>
+                                    <strong id="estadoTextoLuces">Apagada</strong>
+                                </button>
+                                <button type="button" id="dispEstadoAire" class="remoto-disp-item" data-modo-remoto="aire">
+                                    <span>AIRE</span>
+                                    <strong id="subtituloEstadoAire">Apagado</strong>
+                                </button>
+                                <button type="button" id="dispEstadoProy" class="remoto-disp-item" data-modo-remoto="proyector">
+                                    <span>PROY</span>
+                                    <strong id="subtituloEstadoProy">Apagado</strong>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Teclas fisicas selectoras de equipo con LED indicador -->
+                        <div class="remoto-selector-modo" role="tablist" aria-label="Elegir equipo a controlar">
+                            <button type="button" class="remoto-modo-btn activo" data-modo-remoto="luces" role="tab" aria-selected="true">
+                                <span class="remoto-modo-led"></span>
+                                <i class="icono ico-lampara"></i>
+                                <span>LUZ</span>
+                            </button>
+                            <button type="button" class="remoto-modo-btn" data-modo-remoto="aire" role="tab" aria-selected="false">
+                                <span class="remoto-modo-led"></span>
+                                <i class="icono ico-viento"></i>
+                                <span>AIRE</span>
+                            </button>
+                            <button type="button" class="remoto-modo-btn" data-modo-remoto="proyector" role="tab" aria-selected="false">
+                                <span class="remoto-modo-led"></span>
+                                <i class="icono ico-proyector"></i>
+                                <span>PROY</span>
+                            </button>
+                        </div>
+
+                        <!-- PANEL 1: LUCES -->
+                        <section id="tarjetaLuces" class="remoto-panel-equipo remoto-zona-luces activo" data-panel-remoto="luces">
+                            <div class="remoto-etiqueta-equipo">
+                                <span id="iconoLuces" class="remoto-zona-ico"><i class="icono ico-lampara"></i></span>
+                                <span>ILUMINACIÓN DEL SALÓN</span>
+                            </div>
+
+                            <div class="remoto-par-redondos">
+                                <button type="button" id="botonLucesEncender" class="remoto-tecla-redonda tecla-redonda-on">
+                                    <i class="icono ico-encendido"></i>
+                                    <span>ENCENDER</span>
+                                </button>
+                                <button type="button" id="botonLucesApagar" class="remoto-tecla-redonda tecla-redonda-off" disabled>
+                                    <i class="icono ico-detener"></i>
+                                    <span>APAGAR</span>
                                 </button>
                             </div>
 
-                            <button type="button" id="botonSuperficieLuces" class="superficie-toque-luces">
-                                <span id="accionTextoLuces">Tocar para encender las luces</span>
-                            </button>
-
-                            <button type="button" class="acceso-gestos-chip" data-ir-vista="vista-gestos">
+                            <button type="button" class="remoto-chip-gestos" data-ir-vista="vista-gestos">
                                 <i class="icono ico-telefono"></i>
                                 <span id="resumenGestosAula">Control por movimiento: apagado</span>
                             </button>
-                        </article>
+                        </section>
 
-                        <!-- 2. AIRE ACONDICIONADO (SOLO ENCENDER Y APAGAR) -->
-                        <article id="tarjetaAire" class="ficha-equipo ficha-aire">
-                            <div class="equipo-encabezado">
-                                <div class="equipo-identidad">
-                                    <div id="iconoAire" class="equipo-icono">
-                                        <i class="icono ico-viento"></i>
-                                    </div>
-                                    <div>
-                                        <div class="linea-titulo-marca">
-                                            <h2 class="equipo-titulo">Aire Acondicionado</h2>
-                                            <span id="textoEquipoAire" class="chip-marca">BGH / Star</span>
-                                        </div>
-                                        <span id="subtituloEstadoAire" class="equipo-subestado">Apagado</span>
-                                    </div>
-                                </div>
+                        <!-- PANEL 2: AIRE ACONDICIONADO (SOLO ENCENDER Y APAGAR) -->
+                        <section id="tarjetaAire" class="remoto-panel-equipo remoto-zona-aire" data-panel-remoto="aire">
+                            <div class="remoto-etiqueta-equipo">
+                                <span id="iconoAire" class="remoto-zona-ico"><i class="icono ico-viento"></i></span>
+                                <span>AIRE ACONDICIONADO</span>
+                                <span id="textoEquipoAire" class="remoto-marca-badge">BGH / Star</span>
                             </div>
 
-                            <div class="clima-botones-par">
-                                <button type="button" id="botonAireEncender" class="boton-clima-accion btn-clima-on">
+                            <div class="remoto-par-redondos">
+                                <button type="button" id="botonAireEncender" class="remoto-tecla-redonda tecla-redonda-on">
                                     <i class="icono ico-encendido"></i>
-                                    <span>Encender</span>
+                                    <span>ENCENDER</span>
                                 </button>
-                                <button type="button" id="botonAireApagar" class="boton-clima-accion btn-clima-off" disabled>
+                                <button type="button" id="botonAireApagar" class="remoto-tecla-redonda tecla-redonda-off" disabled>
                                     <i class="icono ico-detener"></i>
-                                    <span>Apagar</span>
+                                    <span>APAGAR</span>
                                 </button>
                             </div>
-                        </article>
+                        </section>
 
-                        <!-- 3. PROYECTOR -->
-                        <article id="tarjetaProyector" class="ficha-equipo ficha-proyector">
-                            <div class="equipo-encabezado">
-                                <div class="equipo-identidad">
-                                    <div id="iconoProyector" class="equipo-icono">
-                                        <i class="icono ico-proyector"></i>
-                                    </div>
-                                    <div>
-                                        <div class="linea-titulo-marca">
-                                            <h2 class="equipo-titulo">Proyector</h2>
-                                            <span id="textoEquipoProy" class="chip-marca">Epson</span>
-                                        </div>
-                                        <span id="subtituloEstadoProy" class="equipo-subestado">Apagado</span>
-                                    </div>
-                                </div>
-                                <button type="button" id="interruptorProyector" class="interruptor-estado" role="switch" aria-checked="false" aria-label="Encender o apagar proyector">
-                                    <span class="interruptor-pulgar"></span>
+                        <!-- PANEL 3: PROYECTOR -->
+                        <section id="tarjetaProyector" class="remoto-panel-equipo remoto-zona-proy" data-panel-remoto="proyector">
+                            <div class="remoto-etiqueta-equipo">
+                                <span id="iconoProyector" class="remoto-zona-ico"><i class="icono ico-proyector"></i></span>
+                                <span>PROYECTOR</span>
+                                <span id="textoEquipoProy" class="remoto-marca-badge">Epson</span>
+                            </div>
+
+                            <div class="remoto-par-teclas margen-abajo-3">
+                                <button type="button" id="botonProyEncender" class="remoto-tecla remoto-tecla-on">
+                                    <i class="icono ico-encendido"></i>
+                                    <span>ENCENDER</span>
+                                </button>
+                                <button type="button" id="botonProyApagar" class="remoto-tecla remoto-tecla-off" disabled>
+                                    <i class="icono ico-detener"></i>
+                                    <span>APAGAR</span>
                                 </button>
                             </div>
 
@@ -262,49 +292,50 @@
                                 Confirmando apagado del proyector...
                             </div>
 
-                            <div id="cuerpoControlesProy" class="proyector-controles inactivo">
-                                <div class="bloque-segmentos">
-                                    <span class="etiqueta-diminuta">Cable de video</span>
-                                    <div class="control-segmentado columnas-3" role="group" aria-label="Entrada de video">
-                                        <button type="button" class="segmento-btn activo" data-proy-fuente="hdmi1">HDMI 1</button>
-                                        <button type="button" class="segmento-btn" data-proy-fuente="hdmi2">HDMI 2</button>
-                                        <button type="button" class="segmento-btn" data-proy-fuente="vga">VGA</button>
+                            <div id="cuerpoControlesProy" class="remoto-teclado-proy inactivo">
+                                <div class="remoto-subgrupo">
+                                    <span class="remoto-etiqueta-grupo">FUENTE</span>
+                                    <div class="remoto-fila-3" role="group" aria-label="Entrada de video">
+                                        <button type="button" class="remoto-tecla remoto-tecla-goma activo" data-proy-fuente="hdmi1">HDMI 1</button>
+                                        <button type="button" class="remoto-tecla remoto-tecla-goma" data-proy-fuente="hdmi2">HDMI 2</button>
+                                        <button type="button" class="remoto-tecla remoto-tecla-goma" data-proy-fuente="vga">VGA</button>
                                     </div>
                                 </div>
 
-                                <div class="bloque-segmentos">
-                                    <span class="etiqueta-diminuta">Imagen</span>
-                                    <div class="grilla-2-botones">
-                                        <button type="button" id="botonProyCongelar" class="boton-accion-av">
+                                <div class="remoto-subgrupo">
+                                    <span class="remoto-etiqueta-grupo">IMAGEN</span>
+                                    <div class="remoto-par-teclas">
+                                        <button type="button" id="botonProyCongelar" class="remoto-tecla remoto-tecla-goma">
                                             <i class="icono ico-pausa"></i>
-                                            <span>Congelar</span>
+                                            <span>CONGELAR</span>
                                         </button>
-                                        <button type="button" id="botonProySilenciarPantalla" class="boton-accion-av">
+                                        <button type="button" id="botonProySilenciarPantalla" class="remoto-tecla remoto-tecla-goma">
                                             <i class="icono ico-ojo-tachado"></i>
-                                            <span>Pantalla negra</span>
+                                            <span>NEGRO</span>
                                         </button>
                                     </div>
                                 </div>
 
-                                <div class="bloque-segmentos">
-                                    <span class="etiqueta-diminuta">Volumen</span>
-                                    <div class="grilla-3-botones">
-                                        <button type="button" id="botonProyVolMenos" class="boton-accion-av">
+                                <div class="remoto-subgrupo">
+                                    <span class="remoto-etiqueta-grupo">VOLUMEN</span>
+                                    <div class="remoto-balancin-fisico">
+                                        <button type="button" id="botonProyVolMenos" class="remoto-vol-extremo" aria-label="Bajar volumen">
                                             <i class="icono ico-menos"></i>
-                                            <span>Bajar</span>
                                         </button>
-                                        <button type="button" id="botonProyVolSilencio" class="boton-accion-av">
+                                        <button type="button" id="botonProyVolSilencio" class="remoto-vol-centro" aria-label="Silenciar volumen">
                                             <i class="icono ico-volumen-silencio"></i>
-                                            <span>Silenciar</span>
+                                            <span>MUTE</span>
                                         </button>
-                                        <button type="button" id="botonProyVolMas" class="boton-accion-av">
+                                        <button type="button" id="botonProyVolMas" class="remoto-vol-extremo" aria-label="Subir volumen">
                                             <i class="icono ico-mas"></i>
-                                            <span>Subir</span>
                                         </button>
                                     </div>
                                 </div>
                             </div>
-                        </article>
+                        </section>
+
+                        <!-- Grabado inferior estilo carcasa fisica -->
+                        <div class="remoto-pie-grabado" aria-hidden="true">CONTROL AULA</div>
 
                     </div>
                 </section>
@@ -1007,10 +1038,7 @@
                             <label for="irBits">Bits:</label>
                             <input type="number" id="irBits" class="campo-texto campo-chico" style="width:70px;" min="8" max="64" value="32">
                         </div>
-                        <div class="campo-inline fila-solo-proy" style="display:none;">
-                            <label for="irHexPreambulo">Preámbulo:</label>
-                            <input type="text" id="irHexPreambulo" class="campo-texto campo-chico codigo-mono" style="width:115px;" placeholder="Opcional">
-                        </div>
+                        <input type="hidden" id="irHexPreambulo" value="">
                         <label id="opcionDoblePulso" class="casilla-en-linea" style="display:none;">
                             <input type="checkbox" id="irDoblePulso" class="casilla-marca" checked>
                             <span>Confirmar apagado (2 pulsos)</span>
